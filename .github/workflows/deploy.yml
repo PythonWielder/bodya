@@ -1,0 +1,47 @@
+name: Check and deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "infra/**", "tools/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 scripts/check.py
+
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # short-lived AWS sign-in, no stored keys
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+      - name: Publish
+        env:
+          BUCKET: ${{ vars.BUCKET }}
+          DISTRIBUTION: ${{ vars.DISTRIBUTION }}
+        run: |
+          set -euo pipefail
+          # Browsers re-check every file, so a page never runs with an old script; CloudFront keeps copies until the refresh below
+          aws s3 sync site/ "s3://$BUCKET/" --delete --cache-control "public, max-age=0, s-maxage=86400, must-revalidate"
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/*" --query Invalidation.Status

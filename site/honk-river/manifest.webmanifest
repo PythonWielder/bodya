@@ -1,0 +1,14 @@
+{
+  "name": "Honk River",
+  "short_name": "Honk River",
+  "start_url": "/honk-river/",
+  "scope": "/honk-river/",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#1d2a24",
+  "theme_color": "#1d2a24",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

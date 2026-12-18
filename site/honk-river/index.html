@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Honk River – bodya.com</title>
+<meta name="description" content="Paddle a kayak or canoe down the real rivers of Fort Wayne. Mind the geese.">
+<link rel="icon" href="/favicon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d2a24">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a href="/">&larr; Arcade</a>
+  <h1>Honk River</h1>
+  <button class="mute" type="button">Sound on</button>
+</header>
+<main>
+  <div class="stage">
+    <canvas id="game" width="480" height="760" role="img" aria-label="Honk River. Steer a boat down the river and dodge geese."></canvas>
+    <button id="pauseBtn" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+    <div id="stick" aria-hidden="true" hidden><i></i></div>
+
+    <section class="sheet" id="start">
+      <h2>Pick your boat</h2>
+      <div class="boats" role="radiogroup" aria-label="Boat">
+        <label><input type="radio" name="boat" value="kayak" checked>
+          <canvas data-boat="kayak" width="160" height="120" aria-hidden="true"></canvas>
+          <b>Kayak</b><span>Quick and twitchy. One fast thrower. Sinks on the 3rd bump.</span></label>
+        <label><input type="radio" name="boat" value="canoe">
+          <canvas data-boat="canoe" width="160" height="120" aria-hidden="true"></canvas>
+          <b>Canoe</b><span>Wide and steady. Two throwers. Sinks on the 5th bump.</span></label>
+      </div>
+      <p class="flow" id="flow" role="status">Checking the river gauges&hellip;</p>
+      <button class="go" id="go" type="button">Launch</button>
+      <p class="keys touch">Put a finger anywhere and drag to guide your boat. Push forward to go faster, pull back to slow down. Water balloons throw themselves.</p>
+      <p class="keys mouse">Arrows or WASD to paddle, Space to throw water balloons, P to pause. Or drag with the mouse.</p>
+    </section>
+
+    <section class="sheet" id="paused" tabindex="-1" hidden>
+      <h2>Paused</h2>
+      <button class="go" id="resume" type="button">Keep paddling</button>
+      <div class="row"><button class="mute plain" type="button">Sound on</button><a class="plain" href="/">Back to the arcade</a></div>
+    </section>
+
+    <section class="sheet" id="over" tabindex="-1" hidden>
+      <h2 id="overTitle"></h2>
+      <p id="overText"></p>
+      <p class="score" id="overScore"></p>
+      <button class="go" id="again" type="button">Paddle again</button>
+      <div class="row"><button class="plain" id="swap" type="button">Change boat</button><a class="plain" href="/">Back to the arcade</a></div>
+    </section>
+  </div>
+
+  <aside>
+    <h2>Where you are</h2>
+    <svg id="map" role="img" aria-label="Map of the real river route through Fort Wayne"></svg>
+    <dl>
+      <div><dt>River</dt><dd id="pRiver"></dd></div>
+      <div><dt>Water surface</dt><dd id="pElev"></dd></div>
+      <div><dt>Left bank</dt><dd id="pLeft"></dd></div>
+      <div><dt>Right bank</dt><dd id="pRight"></dd></div>
+      <div><dt>Flow now</dt><dd id="pFlow"></dd></div>
+    </dl>
+    <p class="note">River shape, bank heights and flow come from the U.S. Geological Survey. Bends are straightened to fit the screen, and the geese are slightly exaggerated. This is a game, not a navigation chart.</p>
+  </aside>
+</main>
+<script src="river-data.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>bodya.com – a small, silly arcade</title>
+<meta name="description" content="Bodya is a small arcade of silly browser games. First up: Honk River.">
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<canvas id="contours" aria-hidden="true"></canvas>
+<div class="wrap">
+  <header>
+    <h1><svg viewBox="0 0 296 76" role="img" aria-label="Bodya"><path fill="#1d2a24" transform="translate(5 5)" d="M0 0h9v9h-9zM10 0h9v9h-9zM20 0h9v9h-9zM30 0h9v9h-9zM0 10h9v9h-9zM40 10h9v9h-9zM0 20h9v9h-9zM40 20h9v9h-9zM0 30h9v9h-9zM10 30h9v9h-9zM20 30h9v9h-9zM30 30h9v9h-9zM0 40h9v9h-9zM40 40h9v9h-9zM0 50h9v9h-9zM40 50h9v9h-9zM0 60h9v9h-9zM10 60h9v9h-9zM20 60h9v9h-9zM30 60h9v9h-9zM70 0h9v9h-9zM80 0h9v9h-9zM90 0h9v9h-9zM60 10h9v9h-9zM100 10h9v9h-9zM60 20h9v9h-9zM100 20h9v9h-9zM60 30h9v9h-9zM100 30h9v9h-9zM60 40h9v9h-9zM100 40h9v9h-9zM60 50h9v9h-9zM100 50h9v9h-9zM70 60h9v9h-9zM80 60h9v9h-9zM90 60h9v9h-9zM120 0h9v9h-9zM130 0h9v9h-9zM140 0h9v9h-9zM150 0h9v9h-9zM120 10h9v9h-9zM160 10h9v9h-9zM120 20h9v9h-9zM160 20h9v9h-9zM120 30h9v9h-9zM160 30h9v9h-9zM120 40h9v9h-9zM160 40h9v9h-9zM120 50h9v9h-9zM160 50h9v9h-9zM120 60h9v9h-9zM130 60h9v9h-9zM140 60h9v9h-9zM150 60h9v9h-9zM180 0h9v9h-9zM220 0h9v9h-9zM180 10h9v9h-9zM220 10h9v9h-9zM190 20h9v9h-9zM210 20h9v9h-9zM200 30h9v9h-9zM200 40h9v9h-9zM200 50h9v9h-9zM200 60h9v9h-9zM250 0h9v9h-9zM260 0h9v9h-9zM270 0h9v9h-9zM240 10h9v9h-9zM280 10h9v9h-9zM240 20h9v9h-9zM280 20h9v9h-9zM240 30h9v9h-9zM250 30h9v9h-9zM260 30h9v9h-9zM270 30h9v9h-9zM280 30h9v9h-9zM240 40h9v9h-9zM280 40h9v9h-9zM240 50h9v9h-9zM280 50h9v9h-9zM240 60h9v9h-9zM280 60h9v9h-9z"/><path fill="#cf3421" d="M0 0h9v9h-9zM10 0h9v9h-9zM20 0h9v9h-9zM30 0h9v9h-9zM0 10h9v9h-9zM40 10h9v9h-9zM0 20h9v9h-9zM40 20h9v9h-9zM0 30h9v9h-9zM10 30h9v9h-9zM20 30h9v9h-9zM30 30h9v9h-9zM0 40h9v9h-9zM40 40h9v9h-9zM0 50h9v9h-9zM40 50h9v9h-9zM0 60h9v9h-9zM10 60h9v9h-9zM20 60h9v9h-9zM30 60h9v9h-9zM70 0h9v9h-9zM80 0h9v9h-9zM90 0h9v9h-9zM60 10h9v9h-9zM100 10h9v9h-9zM60 20h9v9h-9zM100 20h9v9h-9zM60 30h9v9h-9zM100 30h9v9h-9zM60 40h9v9h-9zM100 40h9v9h-9zM60 50h9v9h-9zM100 50h9v9h-9zM70 60h9v9h-9zM80 60h9v9h-9zM90 60h9v9h-9zM120 0h9v9h-9zM130 0h9v9h-9zM140 0h9v9h-9zM150 0h9v9h-9zM120 10h9v9h-9zM160 10h9v9h-9zM120 20h9v9h-9zM160 20h9v9h-9zM120 30h9v9h-9zM160 30h9v9h-9zM120 40h9v9h-9zM160 40h9v9h-9zM120 50h9v9h-9zM160 50h9v9h-9zM120 60h9v9h-9zM130 60h9v9h-9zM140 60h9v9h-9zM150 60h9v9h-9zM180 0h9v9h-9zM220 0h9v9h-9zM180 10h9v9h-9zM220 10h9v9h-9zM190 20h9v9h-9zM210 20h9v9h-9zM200 30h9v9h-9zM200 40h9v9h-9zM200 50h9v9h-9zM200 60h9v9h-9zM250 0h9v9h-9zM260 0h9v9h-9zM270 0h9v9h-9zM240 10h9v9h-9zM280 10h9v9h-9zM240 20h9v9h-9zM280 20h9v9h-9zM240 30h9v9h-9zM250 30h9v9h-9zM260 30h9v9h-9zM270 30h9v9h-9zM280 30h9v9h-9zM240 40h9v9h-9zM280 40h9v9h-9zM240 50h9v9h-9zM280 50h9v9h-9zM240 60h9v9h-9zM280 60h9v9h-9z"/></svg></h1>
+    <p class="lead">A small arcade of silly games. No accounts, no downloads, some geese.</p>
+  </header>
+  <main>
+    <ul class="games">
+      <li><a class="game" href="/honk-river/">
+        <img src="/honk-river/cover.png" width="720" height="600" alt="A red kayak heading for Canada geese on a winding river">
+        <h2>Honk River</h2>
+        <p>Paddle a kayak or canoe down the real rivers of Fort Wayne, at today’s real water flow. Armed with water balloons.</p>
+        <span class="play">Play</span></a></li>
+      <li class="soon"><div aria-hidden="true">?</div><p><b>Game two</b><br>Not built yet.</p></li>
+      <li class="soon"><div aria-hidden="true">?</div><p><b>Game three</b><br>Not even an idea yet.</p></li>
+    </ul>
+  </main>
+  <footer>Made in Fort Wayne, Indiana. No geese were soaked.</footer>
+</div>
+<script src="/contours.js"></script>
+</body>
+</html>
