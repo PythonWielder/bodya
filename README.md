@@ -3,7 +3,10 @@
 A small arcade of browser games. Plain HTML, CSS and JavaScript: no build step, no server.
 
 - `site/` is exactly what gets published. `site/index.html` is the arcade front page.
-- `site/honk-river/` is the first game: kayak or canoe down the St. Marys and Maumee through Fort Wayne.
+- `site/honk-river/`: kayak or canoe down the St. Marys and Maumee through Fort Wayne.
+- `site/honk-invaders/`: hold five riverside parks against formations of ducks, geese and swans.
+- `site/honk-pong/`: upright ping-pong with a goose for a ball, one or two players.
+- `site/shared/`: what the games have in common. `kit.js` has the birds, boats, sounds and finger joystick; `game.css` the page layout. A change here affects every game.
 - **Run locally:** `python -m http.server 8000 -d site`, then open http://localhost:8000
 - **Check links:** `python scripts/check.py`
 - **Add a game:** put it in `site/<name>/index.html` and link it from the front page. It is served at `/<name>/`.
@@ -14,6 +17,16 @@ A small arcade of browser games. Plain HTML, CSS and JavaScript: no build step, 
 - **Phones:** the river fills the screen. A finger anywhere is a floating joystick; balloons aim themselves and never at tubers.
 - **Seasons:** the banks follow the visitor's month. Preview one with `/honk-river/?month=7`.
 - **Tuning:** boats, dams, points, power-ups and the boss are constants in `game.js`. `HONK` in the browser console exposes the running game.
+
+## Honk Invaders notes
+
+- Parks, formations, birds and boats are constants at the top of `game.js`; `INVADERS.startPark(4)` in the console jumps to the last park.
+- The player's browser asks the National Weather Service for the current wind at the Fort Wayne airport (KFWA), which pushes the balloons sideways. If that fails, the game uses a stand-in breeze and says so.
+
+## Honk Pong notes
+
+- `FASTER` is how much the goose speeds up per paddle hit. `misjudge()` and `brain()` set how good the Goosefather is.
+- With two players, each finger controls the paddle on its own half of the screen.
 
 ## River data
 

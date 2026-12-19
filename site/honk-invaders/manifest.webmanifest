@@ -1,0 +1,14 @@
+{
+  "name": "Honk Invaders",
+  "short_name": "Honk Invaders",
+  "start_url": "/honk-invaders/",
+  "scope": "/honk-invaders/",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#1d2a24",
+  "theme_color": "#1d2a24",
+  "icons": [
+    { "src": "/honk-river/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/honk-river/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

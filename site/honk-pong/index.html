@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Honk Pong – bodya.com</title>
+<meta name="description" content="Ping-pong where the three rivers meet, except the ball is a Canada goose. One or two players on one screen.">
+<link rel="icon" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/honk-river/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d2a24">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="/shared/game.css">
+</head>
+<body>
+<header class="bar">
+  <a href="/">&larr; Arcade</a>
+  <h1>Honk Pong</h1>
+  <button class="mute" type="button">Sound on</button>
+</header>
+<main>
+  <div class="stage">
+    <canvas id="game" width="480" height="760" role="img" aria-label="Honk Pong. Bat a Canada goose back and forth between two paddles."></canvas>
+    <button id="pauseBtn" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+
+    <section class="sheet" id="start">
+      <h2>Who’s playing?</h2>
+      <div class="boats" role="radiogroup" aria-label="Players">
+        <label><input type="radio" name="players" value="one" checked>
+          <canvas data-players="one" width="160" height="120" aria-hidden="true"></canvas>
+          <b>Just me</b><span>You against the Goosefather. He gets flustered in long rallies.</span></label>
+        <label><input type="radio" name="players" value="two">
+          <canvas data-players="two" width="160" height="120" aria-hidden="true"></canvas>
+          <b>Two of us</b><span>One screen, one end each. Lay the phone flat between you.</span></label>
+      </div>
+      <p class="flow">First to 7. The goose flies a little faster every time you hit it, and tells you about it.</p>
+      <button class="go" id="go" type="button">Serve the goose</button>
+      <p class="keys touch">Put a finger anywhere and slide. Your paddle moves with it. With two players, each uses their own half.</p>
+      <p class="keys mouse">Left and right arrows, or drag with the mouse. The second player gets A and D. P to pause.</p>
+    </section>
+
+    <section class="sheet" id="paused" tabindex="-1" hidden>
+      <h2>Paused</h2>
+      <button class="go" id="resume" type="button">Keep honking</button>
+      <div class="row"><button class="mute plain" type="button">Sound on</button><a class="plain" href="/">Back to the arcade</a></div>
+    </section>
+
+    <section class="sheet" id="over" tabindex="-1" hidden>
+      <h2 id="overTitle"></h2>
+      <p id="overText"></p>
+      <p class="score" id="overScore"></p>
+      <button class="go" id="again" type="button">Play again</button>
+      <div class="row"><button class="plain" id="swap" type="button">Change players</button><a class="plain" href="/">Back to the arcade</a></div>
+    </section>
+  </div>
+
+  <aside>
+    <h2>Scoreboard</h2>
+    <dl>
+      <div><dt>St. Marys – St. Joe</dt><dd id="pScore"></dd></div>
+      <div><dt>Goose speed</dt><dd id="pSpeed"></dd></div>
+      <div><dt>Longest rally</dt><dd id="pBest"></dd></div>
+    </dl>
+    <p class="note">In Fort Wayne the St. Joseph flows in from the north and the St. Marys from the south, so that’s who has the top and bottom of the table. Hit the goose with the end of your paddle for a sharper angle. The goose signed a waiver.</p>
+  </aside>
+</main>
+<script src="/shared/kit.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
