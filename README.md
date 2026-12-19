@@ -9,7 +9,7 @@ A small arcade of browser games. Plain HTML, CSS and JavaScript: no build step, 
 - `site/shared/`: what the games have in common. `kit.js` has the birds, boats, sounds and finger joystick; `game.css` the page layout. A change here affects every game.
 - **Run locally:** `python -m http.server 8000 -d site`, then open http://localhost:8000
 - **Check links:** `python scripts/check.py`
-- **Add a game:** put it in `site/<name>/index.html` and link it from the front page. It is served at `/<name>/`.
+- **Add a game:** put it in `site/<name>/index.html` and link it from the front page and `site/sitemap.xml`. It is served at `/<name>/`.
 - **Publish:** push to `main`. **Undo:** `git revert` the commit and push.
 
 ## Honk River notes
