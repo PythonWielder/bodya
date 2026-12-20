@@ -74,16 +74,26 @@ Resources:
           return request;
         }
 
+  # CloudFront's Free flat-rate plan needs a web ACL and covers its cost. Attached outside this
+  # template, so cancel the plan before deleting this stack, and never leave the ACL without a plan.
+  WebAcl:
+    Type: AWS::WAFv2::WebACL
+    Properties:
+      Name: !Sub "${AWS::StackName}-bodya"
+      Scope: CLOUDFRONT
+      DefaultAction: { Allow: {} }
+      VisibilityConfig: { CloudWatchMetricsEnabled: false, SampledRequestsEnabled: false, MetricName: bodya }
+
   Distribution:
     Type: AWS::CloudFront::Distribution
     Properties:
       DistributionConfig:
         Enabled: true
+        WebACLId: !GetAtt WebAcl.Arn
         Comment: bodya.com
         Aliases: !If [HasCert, [bodya.com, www.bodya.com], !Ref "AWS::NoValue"]
         HttpVersion: http2and3
         IPV6Enabled: true
-        PriceClass: PriceClass_100
         DefaultRootObject: index.html
         Origins:
           - Id: s3
@@ -143,6 +153,7 @@ Resources:
                 Resource: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${Distribution}"
 
 Outputs:
+  WebAclArn: { Value: !GetAtt WebAcl.Arn }
   BucketName: { Value: !Ref Bucket }
   DeployRoleArn: { Value: !GetAtt DeployRole.Arn }
   DistributionId: { Value: !Ref Distribution }
