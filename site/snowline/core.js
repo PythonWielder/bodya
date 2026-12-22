@@ -1,5 +1,5 @@
 'use strict';
-// Snowline's pure parts: tilt maths, the land, the railway and the level table. No browser code, so Node can test them.
+// Honk Express's pure parts: tilt maths, the land, the railway and the level table. No browser code, so Node can test them.
 (function (root) {
 const D = Math.PI / 180;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

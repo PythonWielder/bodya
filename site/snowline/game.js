@@ -1,5 +1,5 @@
 'use strict';
-// Snowline: fly the Il-2 over a snowy valley while a train runs for the tunnel. WebGL2, no libraries.
+// Honk Express: fly the Il-2 over a snowy valley while a train runs for the tunnel. WebGL2, no libraries.
 (() => {
 const { tiltFromSensor, makeWorld, clamp, D, CHUNK, LEVELS, endless } = SNOW;
 const $ = id => document.getElementById(id);

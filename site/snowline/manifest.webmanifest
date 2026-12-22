@@ -1,6 +1,6 @@
 {
-  "name": "Snowline",
-  "short_name": "Snowline",
+  "name": "Honk Express",
+  "short_name": "Honk Express",
   "start_url": "/snowline/",
   "scope": "/snowline/",
   "display": "fullscreen",
