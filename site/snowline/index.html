@@ -75,6 +75,17 @@
   #tut { position: absolute; left: 50%; top: 58%; width: 70px; margin-left: -35px; animation: rock 2.4s ease-in-out infinite; filter: drop-shadow(0 2px 4px #0009); }
   @keyframes rock { 0%, 100% { transform: rotate(-22deg); } 50% { transform: rotate(22deg); } }
   @media (prefers-reduced-motion: reduce) { #tut { animation: none; } }
+  /* A phone on its side: the sheet is as tall as the screen, so use the width instead and leave room for the Arcade link */
+  @media (orientation: landscape) and (max-height: 520px) {
+    .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .sheet { width: min(600px, calc(100% - 200px - 2 * max(0px, env(safe-area-inset-left), env(safe-area-inset-right)))); padding: 10px 14px; }
+    .sheet h2 { font-size: 22px; margin-bottom: 4px; }
+    .sheet p { margin: 6px 0; line-height: 1.35; }
+    .sheet .flow, .sheet .keys { font-size: 13px; }
+    .lvl { min-width: 44px; padding: 4px 6px; }
+    #go { position: sticky; bottom: 0; }   /* Start stays in reach if a small screen has to scroll */
+  }
+  @media (orientation: portrait) and (max-height: 620px) { .sheet { inset: 44px 0 0; max-height: calc(100% - 52px); } }
 </style>
 </head>
 <body>
