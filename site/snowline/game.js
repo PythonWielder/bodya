@@ -342,7 +342,7 @@ function readControls(dt) {
   const kr = (keys.has('ArrowRight') || keys.has('KeyD')) - (keys.has('ArrowLeft') || keys.has('KeyA'));
   const kp = keys.has('ArrowUp') - keys.has('ArrowDown');
   if (kr || kp) { roll = kr; pitch = kp; }
-  if (settings.invert) pitch = -pitch;
+  if (!settings.invert) pitch = -pitch;   // swapped at the player's request: top edge away climbs; finger up and the Up key dive, like a flight stick
   input.roll = clamp(roll, -1, 1); input.pitch = clamp(pitch, -1, 1);
 }
 addEventListener('keydown', e => {
