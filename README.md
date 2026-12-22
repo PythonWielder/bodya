@@ -24,16 +24,6 @@ This project shows how far a person with an idea, an AI agent and a few cloud ba
 
 The games are a joke. The engineering isn't: live government data that fails gracefully, a river built from survey data, infrastructure as code, and deployments with no stored credentials.
 
-## How it was prompted
-
-[`prompts/`](prompts/) has the real prompts for each game, what came out wrong, and who decided what:
-
-- [Honk Express](prompts/snowline.md): a few short prompts, turned into a spec by Claude and built in four phases
-- [Honk River](prompts/honk-river.md): one long sentence and two additions
-- [Honk Pong](prompts/honk-pong.md): one sentence
-
-## The project
-
 | At a glance | |
 |---|---|
 | **Runtime** | Plain HTML, CSS and JavaScript. No framework, no dependencies, no build step |
@@ -43,7 +33,7 @@ The games are a joke. The engineering isn't: live government data that fails gra
 | **Monthly cost** | About $0.05: the AWS forecast for December 2026, for the whole account and not just this site |
 | **Live data** | U.S. Geological Survey river gauges |
 
-**Contents:** [How it was prompted](#how-it-was-prompted) · [Architecture](#architecture) · [Deployment](#from-a-push-to-a-live-page) · [Live data](#live-data-that-is-allowed-to-fail) · [The river](#turning-a-real-river-into-a-level) · [Honk Express](#honk-express-3d-with-no-libraries) · [Decisions](#decisions-and-trade-offs) · [Security](#security) · [Runbook](#runbook) · [Development](#development)
+**Contents:** [Architecture](#architecture) · [Deployment](#from-a-push-to-a-live-page) · [Live data](#live-data-that-is-allowed-to-fail) · [The river](#turning-a-real-river-into-a-level) · [Honk Express](#honk-express-3d-with-no-libraries) · [Decisions](#decisions-and-trade-offs) · [Security](#security) · [Runbook](#runbook) · [Development](#development)
 
 ## Architecture
 
@@ -255,6 +245,8 @@ tools/build_river.py  river data builder
 4. Point the domain at the CloudFront address from the stack outputs.
 
 </details>
+
+**How it was prompted:** [one game from rough idea to finished, with the real prompts](prompts/).
 
 ---
 

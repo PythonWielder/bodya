@@ -16,11 +16,10 @@ h1 { font-size: 40px; line-height: 1.1; text-wrap: balance; }
 .game h2 { font-size: 28px; margin: 14px 4px 4px; }
 .game p { margin: 0 4px 14px; line-height: 1.4; }
 .shows { font-size: 15px; }
-/* The Play link covers the whole card; "How it was prompted" sits above it. */
+/* The Play link covers the whole card. */
 .play { margin-top: auto; text-align: center; color: #fff; text-decoration: none; background: var(--red); border-radius: 4px; padding: 12px; font-size: 20px; font-weight: 700; }
 .play::after { content: ""; position: absolute; inset: 0; }
 .play:hover { background: #ab2716; }
-.how { position: relative; margin-top: 4px; padding: 13px 12px; text-align: center; font-size: 15px; line-height: 20px; text-underline-offset: 3px; }
 :focus-visible { outline: 4px solid var(--red); outline-offset: 4px; }
 .game :focus-visible { outline-color: #fff; outline-offset: -4px; }
 footer { margin-top: 48px; font-size: 14px; }
