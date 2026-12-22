@@ -8,9 +8,9 @@
 
 ### [▶ Play it at bodya.com](https://www.bodya.com)
 
-| [![Honk River: a red kayak heading for Canada geese](site/honk-river/cover.png)](https://www.bodya.com/honk-river/) | [![Honk Invaders: rows of geese flying at a canoe](site/honk-invaders/cover.png)](https://www.bodya.com/honk-invaders/) | [![Honk Pong: a goose flying between two paddles](site/honk-pong/cover.png)](https://www.bodya.com/honk-pong/) |
-|:---:|:---:|:---:|
-| **Honk River**<br>Paddle 18 real miles through Fort Wayne at today's water flow | **Honk Invaders**<br>Defend five city parks in today's real wind | **Honk Pong**<br>Ping-pong, but the ball is a goose |
+| [![Honk River: a red kayak heading for Canada geese](site/honk-river/cover.png)](https://www.bodya.com/honk-river/) | [![Honk Invaders: rows of geese flying at a canoe](site/honk-invaders/cover.png)](https://www.bodya.com/honk-invaders/) | [![Honk Pong: a goose flying between two paddles](site/honk-pong/cover.png)](https://www.bodya.com/honk-pong/) | [![Snowline: a low-poly plane chasing a train at sunset](site/snowline/cover.webp)](https://www.bodya.com/snowline/) |
+|:---:|:---:|:---:|:---:|
+| **Honk River**<br>Paddle 18 real miles through Fort Wayne at today's water flow | **Honk Invaders**<br>Defend five city parks in today's real wind | **Honk Pong**<br>Ping-pong, but the ball is a goose | **Snowline**<br>Tilt the phone to fly, stop the train before the tunnel |
 
 </div>
 
@@ -24,7 +24,7 @@ The games are a joke. The engineering isn't: live government data that fails gra
 | **Delivery** | Push to `main`, live in about a minute, no AWS keys stored in GitHub |
 | **Live data** | U.S. Geological Survey river gauges, National Weather Service wind |
 
-**Contents:** [Architecture](#architecture) · [Deployment](#from-a-push-to-a-live-page) · [Live data](#live-data-that-is-allowed-to-fail) · [The river](#turning-a-real-river-into-a-level) · [Decisions](#decisions-and-trade-offs) · [Security](#security) · [Runbook](#runbook) · [Development](#development)
+**Contents:** [Architecture](#architecture) · [Deployment](#from-a-push-to-a-live-page) · [Live data](#live-data-that-is-allowed-to-fail) · [The river](#turning-a-real-river-into-a-level) · [Snowline](#snowline-3d-with-no-libraries) · [Decisions](#decisions-and-trade-offs) · [Security](#security) · [Runbook](#runbook) · [Development](#development)
 
 ## Architecture
 
@@ -139,6 +139,17 @@ flowchart LR
 
 The tricky part is that a real river wanders in every direction, while the game always scrolls up. The script averages the heading over a long stretch to find the general direction, then subtracts it. What's left is the wiggle you steer through. The water drops about 21 feet along the way, and the bank heights on screen are real.
 
+## Snowline: 3D with no libraries
+
+Snowline is a third-person WebGL 2 game about 100 KB in size. It has no libraries, no build step and no image, model or sound files: every mesh is built in code, the camouflage, red stars and tail number are drawn in the shader, and every sound is synthesized.
+
+- **Tilt to fly.** The phone's gravity direction is turned into screen-relative roll and pitch, so any grip and either landscape side work, and the 0.5 s after Start sets the neutral position. iOS asks for motion permission inside the Start tap. A drag stick and the keyboard are the fallbacks.
+- **One world function.** The land, railway, road, tunnels and trees all come from a seeded height function `ground(x, z)`, so the mesh and the collisions always agree. Terrain is built in 64 m chunks a few per frame, into one pooled buffer drawn in a single call.
+- **Cheap shadows.** A 512 px top-down map collects tree blobs and the projected shapes of the plane and train, and the ground samples it. There are no real shadow maps.
+- **A budget it keeps.** Under 80,000 triangles and 40 draw calls a frame, no allocations in the main loop, and the pixel ratio capped at 2. If frames stay over 20 ms for 2 s, it steps down to 1.5, then 1, then half the trees.
+- **Fair by test.** `node --test tests/snowline.test.js` checks the tilt maths, that every level's land is deterministic and flat beside the rails, that track length equals train speed times time, and that every level and Endless round has three clear stretches of 8 s or more where the whole train is in the open.
+- **Tuning.** All level settings are one table, `LEVELS` in `site/snowline/core.js`.
+
 ## Decisions and trade-offs
 
 | Decision | Why | What it costs |
@@ -175,6 +186,7 @@ The tricky part is that a real river wanders in every direction, while the game 
 ```bash
 python -m http.server 8000 -d site   # play locally at http://localhost:8000
 python scripts/check.py              # the same check the pipeline runs
+node --test tests/snowline.test.js   # Snowline's tests, also run by the pipeline
 python tools/build_river.py          # only to change the river route
 ```
 
@@ -184,16 +196,18 @@ site/                 exactly what gets published
 ├── honk-river/       kayak or canoe down the St. Marys and Maumee
 ├── honk-invaders/    five parks, many geese
 ├── honk-pong/        one or two players
+├── snowline/         WebGL 2 flight game: core.js (testable maths), models.js, game.js
 └── shared/           birds, boats, sounds, joystick and layout for every game
 infra/template.yaml   S3, CloudFront and the deploy role
 scripts/check.py      link checker
+tests/                Node tests for Snowline's maths
 tools/build_river.py  river data builder
 ```
 
 **Add a game:** put it in `site/<name>/index.html`, then link it from the front page and `site/sitemap.xml`. It's served at `/<name>/`.
 
 > [!NOTE]
-> A change in `site/shared/` affects every game, so play all three before pushing. The automated check covers pages and links, not gameplay.
+> A change in `site/shared/` affects every game, so play all four before pushing. The automated check covers pages and links, not gameplay.
 
 <details>
 <summary><b>Tuning notes and cheats</b></summary>
@@ -211,6 +225,10 @@ tools/build_river.py  river data builder
 - `FASTER` is how much the goose speeds up per paddle hit.
 - `misjudge()` and `brain()` set how good the Goosefather is.
 - With two players, each finger controls the paddle on its own half of the screen.
+
+**Snowline**
+- `/snowline/?debug=1` shows tilt readings, frame rate and the triangle count, and opens every level. Add `&level=4` to pick one (7 is Endless).
+- `SNOWLINE` in the console exposes the running game.
 
 </details>
 

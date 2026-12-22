@@ -10,9 +10,9 @@ if (!gl) { $('nogl').hidden = false; $('start').hidden = true; return; }
 /* ---------- settings, kept in this browser ---------- */
 const KEY = 'bodya.snowline';
 let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
-const settings = { best: saved.best || {}, winter: !!saved.winter, invert: !!saved.flip,   // 'flip', not the old 'invert': the default direction changed, so old choices start fresh
+const settings = { best: saved.best || {}, winter: !!saved.winter, calm: saved.calm ?? matchMedia('(prefers-reduced-motion: reduce)').matches, invert: !!saved.flip,   // 'flip', not the old 'invert': the default direction changed, so old choices start fresh
   sens: clamp(+saved.sens || 1, .5, 2) };
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ flip: settings.invert, sens: settings.sens, best: settings.best, winter: settings.winter })); } catch {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ flip: settings.invert, sens: settings.sens, best: settings.best, winter: settings.winter, calm: settings.calm })); } catch {} };
 
 let mode = 'menu';   // menu, play, paused
 const kit = KIT(document.createElement('canvas'), 1, { playing: () => mode === 'play', grab: () => {} });
@@ -288,7 +288,8 @@ function updateChunks(x, z, budget) {
 
 /* ---------- flight ---------- */
 const plane = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, speed: 45, armor: 100, hitWait: 0 }, before = { ...plane };
-let simT = 0, trainS = 0, flash = 0, homing = false, propA = 0;
+let simT = 0, trainS = 0, flash = 0, shake = 0, homing = false, propA = 0;
+const jolt = k => { if (!settings.calm) shake = Math.max(shake, k); };   // camera shake, off with Reduce motion
 const input = { roll: 0, pitch: 0 };
 
 let round = 0;   // Endless: the round being flown, from 0
@@ -335,7 +336,7 @@ function step(dt) {
 }
 function hit() {   // a tree or the ground: costs armour and bounces the plane up, never an instant crash
   if (plane.hitWait > 0) return;
-  plane.armor = Math.max(0, plane.armor - 20); plane.pitch = 20 * D; plane.hitWait = .8; flash = 1;
+  plane.armor = Math.max(0, plane.armor - 20); plane.pitch = 20 * D; plane.hitWait = .8; flash = 1; jolt(1);
   sound.hit(); navigator.vibrate?.(60);
   if (plane.armor <= 0) end('lose', 'Your plane ran out of armour.');
 }
@@ -407,6 +408,7 @@ function placeCamera(s, dt) {
   const ox = -fx * Math.cos(half) * 22, oy = 5 - Math.sin(half) * 22, oz = -fz * Math.cos(half) * 22, k = 1 - Math.exp(-dt / .25);
   cam.off[0] += (ox - cam.off[0]) * k; cam.off[1] += (oy - cam.off[1]) * k; cam.off[2] += (oz - cam.off[2]) * k;
   const e = cam.eye; e[0] = s.x + cam.off[0]; e[1] = s.y + cam.off[1]; e[2] = s.z + cam.off[2];
+  if (shake > 0) { const a = shake * shake * .7, t = simT * 40; e[0] += Math.sin(t) * a; e[1] += Math.sin(t * 1.3 + 1) * a; e[2] += Math.cos(t * .9) * a; shake = Math.max(0, shake - dt * 2.5); }
   let floor = W.ground(e[0], e[2]) + 3;
   const sl = slotOf.get(Math.floor(e[0] / CHUNK) * 65536 + Math.floor(e[2] / CHUNK));
   if (sl) for (let i = 0; i < sl.n; i++) { const t = sl.trees, q = i * 4; if (Math.hypot(t[q] - e[0], t[q + 2] - e[2]) < 4 + 2.6 * t[q + 3]) floor = Math.max(floor, t[q + 1] + 11 * t[q + 3] + 3); }
@@ -498,7 +500,7 @@ function flak(dt) {
     for (let k = 0; k < 5; k++) puff(q.x + (Math.random() - .5) * 5, q.y + (Math.random() - .5) * 4, q.z + (Math.random() - .5) * 5, 2.2, 2.5, -1, .3, 2.5, .8);
     puff(q.x, q.y, q.z, 1.6, .25, 1, 0, 6, .9);
     if (!game.over && plane.armor > 0 && Math.hypot(q.x - plane.x, q.y - plane.y, q.z - plane.z) < 8) {
-      plane.armor = Math.max(0, plane.armor - 12); flash = .8; sound.hit(); navigator.vibrate?.(50);
+      plane.armor = Math.max(0, plane.armor - 12); flash = .8; jolt(.7); sound.hit(); navigator.vibrate?.(50);
       if (plane.armor <= 0) end('lose', 'Flak brought your plane down.');
     }
   }
@@ -645,7 +647,8 @@ function puff(x, y, z, size, life, heat, vy, grow, alpha = .5) {
   p.x = x; p.y = y; p.z = z; p.size = size; p.life = life; p.heat = heat; p.vy = vy; p.grow = grow; p.alpha = alpha; p.age = 0;
 }
 function boom(x, y, z, k) {
-  for (let i = 0; i < 4 + k * 3; i++) puff(x + (Math.random() - .5) * 3 * k, y + Math.random() * 2 * k, z + (Math.random() - .5) * 3 * k, (1.5 + Math.random()) * k, .7 + Math.random() * .4, 1, 2.5, 5 * k, .9);
+  const d = Math.hypot(x - plane.x, y - plane.y, z - plane.z); if (d < 80) jolt(k * .35 * (1 - d / 80));
+  for (let i = 0; i < 4 + k * 3; i++) puff(x + (Math.random() - .5) * 3 * k, y + Math.random() * 2 * k, z + (Math.random() - .5) * 3 * k, (1.5 + Math.random()) * k, .7 + Math.random() * .4, 1, 2.5, 5 * k, settings.calm ? .5 : .9);
   for (let i = 0; i < 2 + k * 2; i++) puff(x + (Math.random() - .5) * 4 * k, y + 1, z + (Math.random() - .5) * 4 * k, 2 * k, 3 + Math.random(), -.8, 2.5, 2.5 * k, .6);
 }
 let smokeWait = 0, steamWait = 0, trailWait = 0;
@@ -790,7 +793,7 @@ function pickTrees() {
     const side = Math.abs(cx * cam.R[0] + cz * cam.R[2]);
     if (side > ahead * tanX * 1.1 + 70) continue;
     for (let i = 0; i < s.n; i++) {
-      if (nearN + (MAX_TREES - fi) >= MAX_TREES) break fill;
+      if (nearN + (MAX_TREES - fi) >= treeCap) break fill;
       const t = s.trees, k = i * 4, d = Math.hypot(t[k] - e[0], t[k + 2] - e[2]);
       if (d > lim) continue;
       const o = d < 150 ? nearN++ * 4 : --fi * 4;
@@ -877,8 +880,17 @@ function render(alpha, dt) {
 }
 
 /* ---------- screen, HUD and the loop ---------- */
+// Quality steps for slower phones: if frames stay over 20 ms for 2 s, drop the pixel ratio to 1.5, then 1, then halve the trees
+let dprCap = 2, treeCap = MAX_TREES, slowT = 0, quality = 0;
+function adapt(dt) {
+  if (mode !== 'play' || quality >= 3) return;
+  slowT = dt > .02 ? slowT + dt : Math.max(0, slowT - dt * 2);
+  if (slowT < 2) return;
+  slowT = 0; quality++;
+  if (quality === 1) dprCap = 1.5; else if (quality === 2) dprCap = 1; else treeCap = MAX_TREES / 2;
+}
 function resize() {
-  const dpr = Math.min(devicePixelRatio || 1, 2), w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+  const dpr = Math.min(devicePixelRatio || 1, dprCap), w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
 }
 addEventListener('resize', resize);
@@ -899,7 +911,8 @@ function frame(now) {
   sound.engine(mode === 'play', plane.speed);
   hud();
   render(mode === 'play' ? acc * 60 : 1, mode === 'play' ? dt : 0);
-  flash = Math.max(0, flash - dt * 2.5); $('hurt').style.opacity = flash * .5;
+  flash = Math.max(0, flash - dt * 2.5); $('hurt').style.opacity = flash * (settings.calm ? .2 : .5);   // softer with Reduce motion
+  adapt(dt);
   const r = W.toRail(plane.x, plane.z), away = r.d > 450;
   $('back').hidden = !away || mode !== 'play';
   if (away) $('backArrow').style.transform = `rotate(${-wrap(Math.atan2(r.dx, r.dz) - plane.yaw)}rad)`;
@@ -910,7 +923,7 @@ function frame(now) {
     fps = Math.round(fpsN / fpsT); fpsN = 0; fpsT = 0;
     if (DEBUG) $('debug').textContent = `beta ${tilt.beta.toFixed(1)}  gamma ${tilt.gamma.toFixed(1)}  screen ${Math.round(screenAngle() / D)}°\n` +
       `roll ${(wrap(tilt.roll - tilt.zeroR) / D).toFixed(1)}°  pitch ${(wrap(tilt.pitch - tilt.zeroP) / D).toFixed(1)}°  (${control})\n` +
-      `input ${input.roll.toFixed(2)} ${input.pitch.toFixed(2)}  armour ${plane.armor}\n${fps} fps  ${Math.round(tris)} triangles  ${calls} draw calls  trees ${nearN}+${farN}`;
+      `input ${input.roll.toFixed(2)} ${input.pitch.toFixed(2)}  armour ${plane.armor}\n${fps} fps  quality ${quality}  ${Math.round(tris)} triangles  ${calls} draw calls  trees ${nearN}+${farN}`;
   }
 }
 
@@ -977,6 +990,7 @@ for (const b of document.querySelectorAll('.mute')) b.addEventListener('click', 
 $('pauseBtn').onclick = pause;
 $('resume').onclick = resume;
 $('recenter').onclick = () => { recenter(); resume(); };
+$('calm').checked = settings.calm; $('calm').onchange = e => { settings.calm = e.target.checked; save(); };
 $('invert').checked = settings.invert; $('invert').onchange = e => { settings.invert = e.target.checked; save(); };
 $('sens').value = settings.sens; $('sens').oninput = e => { settings.sens = +e.target.value; $('sensOut').textContent = settings.sens.toFixed(1) + '×'; save(); };
 $('sensOut').textContent = settings.sens.toFixed(1) + '×';
