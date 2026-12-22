@@ -83,12 +83,11 @@ function goose(e, x, y) {
   const f = e.gone, flap = Math.sin(e.t * 22);
   g.save(); g.translate(x, y); g.rotate(f ? (e.vx > 0 ? .7 : -.7) : Math.PI + clamp(e.vx / 160, -.6, .6)); g.scale(1.25, 1.25);
   if (!f && !e.fly) { g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2; g.beginPath(); g.arc(0, 4, 21, .3, 2.8); g.stroke(); }
-  if (f || e.mad) { const wing = e.swan ? '#a9bcc2' : '#6d5a45', s = f ? 24 + flap * 7 : 15 + flap * 4; ell(-s * .7, 2, s * .75, 8, wing, .35); ell(s * .7, 2, s * .75, 8, wing, -.35); }
-  if (e.swan) { ell(0, 4, 13, 18, '#a9bcc2'); ell(0, -23, 7, 8.5, '#a9bcc2'); }
-  ell(0, 4, 11, 16, e.swan ? '#f7f9f6' : '#8c7355'); ell(0, 13, 7, 7, '#f6f3ea'); ell(0, -4, 8, 8, e.swan ? '#fff' : '#cdb995');
-  g.strokeStyle = e.swan ? '#fff' : '#17191a'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, -8); g.lineTo(0, -21); g.stroke();
-  ell(0, -23, 5.5, 6.5, g.strokeStyle); ell(-4, -21, 2, 3.4, e.swan ? '#17191a' : '#fff'); ell(4, -21, 2, 3.4, e.swan ? '#17191a' : '#fff');
-  g.fillStyle = e.swan ? '#f08a1d' : '#17191a'; g.beginPath(); g.moveTo(-3, -28); g.lineTo(0, -35); g.lineTo(3, -28); g.fill();
+  if (f || e.mad) { const wing = '#6d5a45', s = f ? 24 + flap * 7 : 15 + flap * 4; ell(-s * .7, 2, s * .75, 8, wing, .35); ell(s * .7, 2, s * .75, 8, wing, -.35); }
+  ell(0, 4, 11, 16, '#8c7355'); ell(0, 13, 7, 7, '#f6f3ea'); ell(0, -4, 8, 8, '#cdb995');
+  g.strokeStyle = '#17191a'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, -8); g.lineTo(0, -21); g.stroke();
+  ell(0, -23, 5.5, 6.5, g.strokeStyle); ell(-4, -21, 2, 3.4, '#fff'); ell(4, -21, 2, 3.4, '#fff');
+  g.fillStyle = '#17191a'; g.beginPath(); g.moveTo(-3, -28); g.lineTo(0, -35); g.lineTo(3, -28); g.fill();
   g.restore();
 }
 function duck(x, y, s, dir, baby, t) {
@@ -143,7 +142,6 @@ const draws = {
     ell(x, y, 25 + Math.sin(e.t * 5) * 2, 25 + Math.sin(e.t * 5) * 2, 'rgba(255,255,255,.4)'); ell(x, y, 20, 20, '#fff'); ell(x, y, 17, 17, '#1f7a4d');
     if (e.kind === 'triple') for (const [a, c] of [[-8, '#e8467c'], [0, '#f2c230'], [8, '#fff']]) ell(x + a, y - (a ? 0 : 3), 4.5, 6.5, c);
     else if (e.kind === 'bread') { box(x - 11, y - 5, 22, 13, '#c98a45', 4); box(x - 12, y - 9, 24, 9, '#e0a458', 5); for (const a of [-6, 0, 6]) box(x + a - 1, y - 7, 2, 5, '#a8652c', 1); }
-    else if (e.kind === 'barrels') { g.save(); g.translate(x, y + 1); g.scale(.62, .62); draws.barrel({ t: 0 }, 0, 0); g.restore(); }
     else { box(x - 10, y - 10, 8, 20, '#f47a1f', 3); box(x + 2, y - 10, 8, 20, '#f47a1f', 3); box(x - 10, y - 1, 20, 4, '#fff', 0); }
   },
   dam(e, x, y) {

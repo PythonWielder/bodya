@@ -2,15 +2,15 @@
 
 # 🪿 bodya.com
 
-**A small arcade of silly browser games, running on real rivers, real wind and zero servers.**
+**A small arcade of silly browser games, running on a real river and zero servers.**
 
 [![Check and deploy](https://github.com/PythonWielder/bodya/actions/workflows/deploy.yml/badge.svg)](https://github.com/PythonWielder/bodya/actions/workflows/deploy.yml)
 
 ### [▶ Play it at bodya.com](https://www.bodya.com)
 
-| [![Honk River: a red kayak heading for Canada geese](site/honk-river/cover.png)](https://www.bodya.com/honk-river/) | [![Honk Invaders: rows of geese flying at a canoe](site/honk-invaders/cover.png)](https://www.bodya.com/honk-invaders/) | [![Honk Pong: a goose flying between two paddles](site/honk-pong/cover.png)](https://www.bodya.com/honk-pong/) | [![Snowline: a low-poly plane chasing a train at sunset](site/snowline/cover.webp)](https://www.bodya.com/snowline/) |
-|:---:|:---:|:---:|:---:|
-| **Honk River**<br>Paddle 18 real miles through Fort Wayne at today's water flow | **Honk Invaders**<br>Defend five city parks in today's real wind | **Honk Pong**<br>Ping-pong, but the ball is a goose | **Snowline**<br>Tilt the phone to fly, stop the train before the tunnel |
+| [![Honk River: a red kayak heading for Canada geese](site/honk-river/cover.png)](https://www.bodya.com/honk-river/) | [![Honk Pong: a goose flying between two paddles](site/honk-pong/cover.png)](https://www.bodya.com/honk-pong/) | [![Snowline: a low-poly plane chasing a train at sunset](site/snowline/cover.webp)](https://www.bodya.com/snowline/) |
+|:---:|:---:|:---:|
+| **Honk River**<br>Paddle 18 real miles through Fort Wayne at today's water flow | **Honk Pong**<br>Ping-pong, but the ball is a goose | **Snowline**<br>Tilt the phone to fly, stop the train before the tunnel |
 
 </div>
 
@@ -22,7 +22,7 @@ The games are a joke. The engineering isn't: live government data that fails gra
 | **Size** | Honk River is about 25 KB compressed, including 18 miles of river |
 | **Hosting** | Private S3 bucket behind CloudFront, defined in CloudFormation |
 | **Delivery** | Push to `main`, live in about a minute, no AWS keys stored in GitHub |
-| **Live data** | U.S. Geological Survey river gauges, National Weather Service wind |
+| **Live data** | U.S. Geological Survey river gauges |
 
 **Contents:** [Architecture](#architecture) · [Deployment](#from-a-push-to-a-live-page) · [Live data](#live-data-that-is-allowed-to-fail) · [The river](#turning-a-real-river-into-a-level) · [Snowline](#snowline-3d-with-no-libraries) · [Decisions](#decisions-and-trade-offs) · [Security](#security) · [Runbook](#runbook) · [Development](#development)
 
@@ -44,18 +44,16 @@ flowchart LR
     subgraph gov["Public data"]
         direction LR
         usgs["USGS<br/>river flow"]
-        nws["Weather Service<br/>airport wind"]
     end
 
     player -- "pages and games" --> cf
     player -- "Honk River" --> usgs
-    player -- "Honk Invaders" --> nws
 
     classDef sky fill:#9ccfee,stroke:#1a2747,color:#1a2747
     classDef land fill:#cfe5ae,stroke:#1d2a24,color:#1d2a24
     classDef boat fill:#cf3421,stroke:#1d2a24,color:#ffffff
     class cf,fn,s3 sky
-    class usgs,nws land
+    class usgs land
     class player boat
 ```
 
@@ -109,7 +107,6 @@ A reading is trusted only if it arrives within 8 seconds, is present and valid, 
 | Game | Source | What it changes | Too old after |
 |---|---|---|---|
 | Honk River | USGS gauges [04182000](https://waterdata.usgs.gov/monitoring-location/USGS-04182000/) (St. Marys) and [04182900](https://waterdata.usgs.gov/monitoring-location/USGS-04182900/) (Maumee) | Speed of the current and width of the river | 24 hours |
-| Honk Invaders | Weather station KFWA, Fort Wayne airport | Sideways push on every water balloon | 3 hours |
 
 River flow can vary enormously between a dry spell and a flood, so the game uses a logarithmic scale and clamps it. High water is exciting, not unplayable:
 
@@ -155,10 +152,11 @@ Snowline is a third-person WebGL 2 game about 100 KB in size. It has no librarie
 | Decision | Why | What it costs |
 |---|---|---|
 | **No backend** | No accounts or shared scores means nothing for a server to do | High scores live in one browser, and there's no global leaderboard |
-| **Browsers call the agencies directly** | No proxy to run, and no keys to protect | Every visit is a new request. With heavy traffic, I'd put a cached endpoint in between |
+| **Browsers call the USGS directly** | No proxy to run, and no keys to protect | Every visit is a new request. With heavy traffic, I'd put a cached endpoint in between |
 | **No framework or build step** | What's in `site/` is exactly what's served, and it should still run years from now | No type checking or bundling, and shared code needs discipline |
 | **River data built ahead of time** | Rivers don't move between visits, so players never wait for it | Changing the route means running a script |
 | **Browsers recheck every file** | Players don't get stuck on an old script after an update | One small extra request per file on repeat visits |
+| **Honk Invaders retired** | It proved nothing the river game didn't: its live wind repeated the point of the live river flow | One game fewer. It's still in the Git history |
 | **Infrastructure applied by hand** | The pipeline can publish files, but can't change its own permissions or the hosting | Infrastructure changes take a manual step |
 
 ## Security
@@ -177,7 +175,7 @@ Snowline is a third-person WebGL 2 game about 100 KB in size. It has no librarie
 | **Undo a bad release** | `git revert <commit>`, then push |
 | **Publish again without a change** | Run **Check and deploy** by hand from the Actions tab |
 | **Check failed** | The log names the page and the missing file. The live site is untouched |
-| **A game says it can't reach the gauges or the weather station** | Nothing to fix here. It's running on stand-in values until the agency is back |
+| **A game says it can't reach the gauges** | Nothing to fix here. It's running on stand-in values until the agency is back |
 | **Change the infrastructure** | Edit `infra/template.yaml` and update the CloudFormation stack by hand in `us-east-1` |
 | **Certificate** | Renews by itself while its DNS validation records exist. Don't delete them |
 
@@ -194,7 +192,6 @@ python tools/build_river.py          # only to change the river route
 site/                 exactly what gets published
 ├── index.html        the arcade front page
 ├── honk-river/       kayak or canoe down the St. Marys and Maumee
-├── honk-invaders/    five parks, many geese
 ├── honk-pong/        one or two players
 ├── snowline/         WebGL 2 flight game: core.js (testable maths), models.js, game.js
 └── shared/           birds, boats, sounds, joystick and layout for every game
@@ -207,7 +204,7 @@ tools/build_river.py  river data builder
 **Add a game:** put it in `site/<name>/index.html`, then link it from the front page and `site/sitemap.xml`. It's served at `/<name>/`.
 
 > [!NOTE]
-> A change in `site/shared/` affects every game, so play all four before pushing. The automated check covers pages and links, not gameplay.
+> A change in `site/shared/` affects every game, so play all three before pushing. The automated check covers pages and links, not gameplay.
 
 <details>
 <summary><b>Tuning notes and cheats</b></summary>
@@ -216,10 +213,6 @@ tools/build_river.py  river data builder
 - A finger anywhere on the screen is a floating joystick. Balloons aim themselves, and never at tubers.
 - The banks follow the visitor's month. Preview one with `/honk-river/?month=7`.
 - Boats, dams, points, power-ups and the boss are constants in `game.js`. `HONK` in the browser console exposes the running game.
-
-**Honk Invaders**
-- Parks, formations, birds and boats are constants at the top of `game.js`.
-- `INVADERS.startPark(4)` in the console jumps to the last park.
 
 **Honk Pong**
 - `FASTER` is how much the goose speeds up per paddle hit.
@@ -247,7 +240,7 @@ tools/build_river.py  river data builder
 <div align="center">
 
 Made in Fort Wayne, Indiana, by [Dan Sharlay](https://dan.sharlay.com) with [Claude Code](https://claude.com/claude-code).<br>
-River and weather data are public, courtesy of the USGS and the National Weather Service.
+River data is public, courtesy of the USGS.
 
 **No geese were soaked.**
 
