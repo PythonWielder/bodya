@@ -1,7 +1,7 @@
 'use strict';
-// Snowline, phase 1: fly the Il-2 over a snowy valley while a train runs for the tunnel. WebGL2, no libraries.
+// Snowline: fly the Il-2 over a snowy valley while a train runs for the tunnel. WebGL2, no libraries.
 (() => {
-const { tiltFromSensor, makeWorld, clamp, D, CHUNK } = SNOW;
+const { tiltFromSensor, makeWorld, clamp, D, CHUNK, LEVELS, endless } = SNOW;
 const $ = id => document.getElementById(id);
 const cv = $('game'), params = new URLSearchParams(location.search), DEBUG = params.get('debug') === '1';
 const gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -10,9 +10,9 @@ if (!gl) { $('nogl').hidden = false; $('start').hidden = true; return; }
 /* ---------- settings, kept in this browser ---------- */
 const KEY = 'bodya.snowline';
 let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
-const settings = { best: saved.best || {}, invert: !!saved.flip,   // 'flip', not the old 'invert': the default direction changed, so old choices start fresh
+const settings = { best: saved.best || {}, winter: !!saved.winter, invert: !!saved.flip,   // 'flip', not the old 'invert': the default direction changed, so old choices start fresh
   sens: clamp(+saved.sens || 1, .5, 2) };
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ flip: settings.invert, sens: settings.sens, best: settings.best })); } catch {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ flip: settings.invert, sens: settings.sens, best: settings.best, winter: settings.winter })); } catch {} };
 
 let mode = 'menu';   // menu, play, paused
 const kit = KIT(document.createElement('canvas'), 1, { playing: () => mode === 'play', grab: () => {} });
@@ -20,12 +20,14 @@ const kit = KIT(document.createElement('canvas'), 1, { playing: () => mode === '
 /* ---------- shaders ---------- */
 const HEAD = '#version 300 es\nprecision highp float;\n';
 const COMMON = `
-uniform vec3 uSun, uCam; uniform float uFar; uniform sampler2D uShadow; uniform vec3 uMap;
+uniform vec3 uSun, uCam, uSunC, uAmb; uniform vec2 uAir; uniform float uFar; uniform sampler2D uShadow; uniform vec3 uMap;   // uAir: whiteout, dusk
 vec3 sky(vec3 d) {
   float y = clamp(d.y, 0., 1.);
   vec3 c = mix(vec3(1., .82, .68), vec3(.42, .62, .9), pow(y, .5));
+  c = mix(c, mix(vec3(.93, .46, .26), vec3(.09, .12, .27), pow(y, .35)), uAir.y);
   float s = max(dot(d, uSun), 0.);
-  return c + vec3(1., .7, .42) * pow(s, 6.) * .3 * (1. - y) + vec3(1., .92, .75) * pow(s, 5000.) * 2.5;
+  c += (vec3(1., .7, .42) * pow(s, 6.) * (.3 + uAir.y * .5) * (1. - y) + vec3(1., .92, .75) * pow(s, 5000. - uAir.y * 3500.) * 2.5) * (1. - uAir.x);
+  return mix(c, vec3(.8, .82, .87), uAir.x);
 }
 vec3 fogged(vec3 c, vec3 wp) {
   vec3 v = wp - uCam; float d = length(v);
@@ -39,8 +41,8 @@ float shade(vec3 wp) {
 }
 vec3 lit(vec3 alb, vec3 n, float sh) {
   float dif = max(dot(n, uSun), 0.) * (1. - sh);
-  vec3 amb = vec3(.55, .64, .84) * (.78 + .22 * n.y) * (1. - sh * .22);
-  return alb * (amb + vec3(1.45, 1.15, .86) * dif);
+  vec3 amb = uAmb * (.78 + .22 * n.y) * (1. - sh * .22);
+  return alb * (amb + uSunC * dif);
 }
 vec3 faceNormal(vec3 wp) { vec3 n = normalize(cross(dFdx(wp), dFdy(wp))); return dot(n, uCam - wp) < 0. ? -n : n; }
 `;
@@ -127,6 +129,11 @@ const SRC = {
       vT = aQ.y; vK = aV.w; gl_Position = uVP * vec4(aI.xyz - aV.xyz * aQ.y + side * aQ.x, 1.); }`,
     `in float vT, vK; out vec4 o;
     void main() { vec3 c = mix(vec3(1., .86, .45), vec3(1., .55, .2), vK); o = vec4(c * (1. - vT) * 1.5, 0.); }`],
+  snow: [`uniform mat4 uVP; uniform vec3 uCam; uniform float uT, uPx; out float vA;
+    void main() { float i = float(gl_VertexID); vec3 h = fract(sin(vec3(i * 12.9898, i * 78.233, i * 37.719)) * 43758.5453) * 80.;
+      h += vec3(uT * 1.5 + sin(uT * .7 + i) * .8, -uT * 3., 0.); vec3 p = uCam + mod(h - uCam, 80.) - 40.;
+      float d = length(p - uCam); vA = (1. - smoothstep(25., 40., d)) * .85; gl_Position = uVP * vec4(p, 1.); gl_PointSize = clamp(uPx * 90. / d, 1., 7. * uPx); }`,
+    `in float vA; out vec4 o; void main() { vec2 q = gl_PointCoord * 2. - 1.; float a = vA * max(1. - dot(q, q), 0.); o = vec4(vec3(1.) * a, a); }`],
 };
 const ATTR = ['aPos', 'aCol', 'aI', 'aQ', 'aA', 'aH', 'aV'];
 let P = {};   // programs, each with its uniform locations
@@ -163,6 +170,12 @@ const V = () => new Float32Array(3);
 
 /* ---------- light ---------- */
 const SUN = norm(new Float32Array([Math.cos(13 * D) * .55, Math.sin(13 * D), Math.cos(13 * D) * .83]));
+const SUNC = new Float32Array(3), AMB = new Float32Array(3), AIR = new Float32Array(2);
+function setLight(L) {   // day, whiteout or dusk
+  const el = (L.dusk ? 5 : 13) * D; SUN[0] = Math.cos(el) * .55; SUN[1] = Math.sin(el); SUN[2] = Math.cos(el) * .83; norm(SUN);
+  SUNC.set(L.dusk ? [1.15, .58, .32] : L.snow ? [.6, .6, .62] : [1.45, 1.15, .86]); AMB.set(L.dusk ? [.3, .33, .52] : L.snow ? [.86, .9, .98] : [.55, .64, .84]);
+  AIR[0] = L.snow ? 1 : 0; AIR[1] = L.dusk ? 1 : 0;
+}
 const LONG = norm(new Float32Array([SUN[0], .42, SUN[2]]));        // tree and train shadows: long, but not across the whole valley
 const STEEP = norm(new Float32Array([SUN[0] * .5, 1, SUN[2] * .5]));  // the plane's shadow lands near it, so it shows the height
 const AWAY = new Float32Array([-LONG[0], -LONG[2]]); { const l = Math.hypot(AWAY[0], AWAY[1]); AWAY[0] /= l; AWAY[1] /= l; }
@@ -192,7 +205,7 @@ function setupGL() {
   P = Object.fromEntries(Object.entries(SRC).map(([k, [vs, fs]]) => [k, program(vs, fs)]));
   models = {
     plane: upload(MODELS.plane()), prop: upload(MODELS.prop()), loco: upload(MODELS.loco()), tanker: upload(MODELS.tanker()), coal: upload(MODELS.coal()),
-    brown: upload(MODELS.boxcar([92, 66, 46])), red: upload(MODELS.boxcar([110, 46, 34])), line: upload(MODELS.line(W)),
+    brown: upload(MODELS.boxcar([92, 66, 46])), red: upload(MODELS.boxcar([110, 46, 34])), line: upload(MODELS.line(W)), flak: upload(MODELS.flak()), tank: upload(MODELS.tank()),
   };
   const near = MODELS.tree(false), far = MODELS.tree(true);
   G.treeBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, G.treeBuf); gl.bufferData(gl.ARRAY_BUFFER, treeInst.byteLength, gl.DYNAMIC_DRAW);
@@ -278,9 +291,12 @@ const plane = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, speed: 45, armor: 1
 let simT = 0, trainS = 0, flash = 0, homing = false, propA = 0;
 const input = { roll: 0, pitch: 0 };
 
-function startLevel(n) {
-  if (W && W.n !== n) { slotOf.clear(); for (const sl of slots) { sl.key = null; sl.n = 0; } if (G.terrain) { gl.bindBuffer(gl.ARRAY_BUFFER, G.terrain); gl.bufferData(gl.ARRAY_BUFFER, SLOTS * SLOT_VERTS * 16, gl.DYNAMIC_DRAW); } }
-  W = makeWorld(n);
+let round = 0;   // Endless: the round being flown, from 0
+function startLevel(n, r = 0) {
+  const L = n < LEVELS.length ? LEVELS[n] : endless(r), seed = n < LEVELS.length ? 1000 + n * 7 : 5000 + r * 31;
+  round = r;
+  if (W && W.seed !== seed) { slotOf.clear(); for (const sl of slots) { sl.key = null; sl.n = 0; } if (G.terrain) { gl.bindBuffer(gl.ARRAY_BUFFER, G.terrain); gl.bufferData(gl.ARRAY_BUFFER, SLOTS * SLOT_VERTS * 16, gl.DYNAMIC_DRAW); } }
+  W = makeWorld(n, seed, L); setLight(L);
   Object.assign(plane, { x: W.railX(-140), z: -140, y: W.railY(-140) + 55, yaw: 0, pitch: 0, bank: 0, speed: 45, armor: 100, hitWait: 0 });
   Object.assign(before, plane);
   trainS = W.START; simT = 0; centre = null;
@@ -406,35 +422,60 @@ const far = () => W.L.view || 600;
 
 /* ---------- train ---------- */
 const CARS = [];
+let TRAIN = 1;   // CARS[0 .. TRAIN-1] are the train; any after that are tanks on the road
 function trainLayout() {
-  CARS.length = 0; CARS.push({ m: 'loco', at: 0 });
-  const kinds = ['brown', 'tanker', 'coal', 'red', 'brown', 'tanker', 'coal', 'red', 'brown', 'coal'];
-  for (let i = 0; i < W.L.wagons; i++) CARS.push({ m: kinds[i % kinds.length], at: 11 + i * 10.2 });
+  CARS.length = 0; CARS.push({ m: 'loco', at: 0, box: [1.5, .3, 4.1, 6] });
+  const kinds = ['brown', 'tanker', 'coal', 'red', 'brown', 'tanker', 'coal', 'red', 'brown', 'coal'], n = W.L.wagons, f = W.L.flak, flak = [];
+  for (let k = 0; k < f; k++) flak.push(Math.floor((k + .5) * n / f));
+  for (let i = 0; i < n; i++) CARS.push({ m: flak.includes(i) ? 'flak' : kinds[i % kinds.length], at: 11 + i * 10.2, box: [1.5, .3, 4.1, 4.7] });
+  TRAIN = CARS.length;
+  const sp = W.roadSpans, nt = Math.min(W.L.tanks || 0, sp.length);
+  for (let k = 0; k < nt; k++) { const [z0, z1] = sp[Math.floor((k + .5) * sp.length / nt)]; CARS.push({ m: 'tank', tank: true, at: 0, z0, z1, z: (z0 + z1) / 2, dir: k & 1 ? -1 : 1, box: [1.8, 0, 2.5, 3.3] }); }
 }
+function frameAt(o, x, y, z, fx, fy, fz) {
+  pF[0] = fx; pF[1] = fy; pF[2] = fz; norm(pF);
+  norm(cross(r0, pF, WUP)); cross(pU, r0, pF); pL[0] = -r0[0]; pL[1] = -r0[1]; pL[2] = -r0[2];
+  basis(o, pL, pU, pF, x, y, z);
+}
+function tankMatrix(o, c) {
+  const x = W.roadX(c.z), x2 = W.roadX(c.z + c.dir * 2), y = W.ground(x, c.z);
+  frameAt(o, x, y, c.z, x2 - x, W.ground(x2, c.z + c.dir * 2) - y, c.dir * 2);
+}
+function carM(o, i, ts) { const c = CARS[i]; if (c.tank) tankMatrix(o, c); else carMatrix(o, ts - c.at); }
+const gone = (i, ts) => { const c = CARS[i]; if (c.tank) return false; const s = ts - c.at; return s > W.END + 25 || W.inTunnel(s); };   // out of sight: in a tunnel or past the end
 function carMatrix(o, s) {
   const z = W.zAt(s), z1 = W.zAt(s - 2), z2 = W.zAt(s + 2), x1 = W.railX(z1), x2 = W.railX(z2);
-  pF[0] = x2 - x1; pF[1] = W.railY(z2) - W.railY(z1); pF[2] = z2 - z1; norm(pF);
-  norm(cross(r0, pF, WUP)); cross(pU, r0, pF); pL[0] = -r0[0]; pL[1] = -r0[1]; pL[2] = -r0[2];
-  basis(o, pL, pU, pF, W.railX(z), W.railY(z) + .32, z);
+  frameAt(o, W.railX(z), W.railY(z) + .32, z, x2 - x1, W.railY(z2) - W.railY(z1), z2 - z1);
 }
 /* ---------- combat: guns, rockets, damage, winning and losing ---------- */
-const HP = { loco: 300, brown: 100, red: 100, coal: 120, tanker: 80 };
-const CARM = Array.from({ length: 12 }, M), AIM = V(), touchAim = matchMedia('(pointer: coarse)').matches;
-const game = { t: 0, score: 0, wagons: 0, loco: false, rockets: 8, over: '', why: '', overT: 0, heat: 0, hot: false, gunWait: 0, side: 1, fire: false, stars: 0, best: false, shown: false };
+const HP = { loco: 300, brown: 100, red: 100, coal: 120, tanker: 80, flak: 120, tank: 80 };
+const CARM = Array.from({ length: 16 }, M), AIM = V(), touchAim = matchMedia('(pointer: coarse)').matches;
+const game = { t: 0, score: 0, wagons: 0, loco: false, rockets: 8, over: '', why: '', overT: 0, heat: 0, hot: false, gunWait: 0, side: 1, fire: false, stars: 0, best: false, shown: false, lost: 0, burstT: -9, total: 0 };
 const shots = Array.from({ length: SHOTS }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, rocket: false, trail: 0 }));
+const flakQ = Array.from({ length: 12 }, () => ({ on: false, t: 0, x: 0, y: 0, z: 0, warned: false }));
 let trainV = 0, HITT = 0;
+const timeLeft = () => W.L.time - game.t - game.lost;   // level 6's bursts bring the tunnel closer, so the clock counts them
 function resetRun() {
-  Object.assign(game, { t: 0, score: 0, wagons: 0, loco: false, rockets: 8, over: '', why: '', overT: 0, heat: 0, hot: false, gunWait: 0, fire: false, stars: 0, best: false, shown: false });
+  Object.assign(game, { t: 0, score: 0, wagons: 0, loco: false, rockets: 8, over: '', why: '', overT: 0, heat: 0, hot: false, gunWait: 0, fire: false, stars: 0, best: false, shown: false, lost: 0, burstT: -9 });
+  if (W.n < LEVELS.length || round === 0) game.total = 0;
   for (const q of shots) q.on = false;
+  for (const q of flakQ) q.on = false;
   puffs.length = 0; trainS = W.START; trainV = W.L.speed; trainLayout();
-  for (const c of CARS) { c.hp = HP[c.m]; c.dead = false; c.fireT = 0; c.smokeT = 0; }
+  for (const c of CARS) { c.hp = HP[c.m]; c.dead = false; c.fireT = 0; c.smokeT = 0; c.flakT = 3 + Math.random() * 2; }
 }
-const hidden = i => trainS - CARS[i].at > W.END + 25;
+const hidden = i => gone(i, trainS);
 function combat(dt) {
   game.t += dt;
-  trainV = game.loco ? Math.max(0, trainV - 3 * dt) : W.L.speed;   // a dead engine brakes to a stop; the clock keeps running
+  game.burstT -= dt;
+  trainV = game.loco ? Math.max(0, trainV - 3 * dt) : W.L.speed * (game.burstT > 0 ? 1 + W.L.burst : 1);   // a dead engine brakes to a stop; the clock keeps running
+  if (!game.loco) game.lost += (trainV / W.L.speed - 1) * dt;
   trainS += trainV * dt;
-  for (let i = 0; i < CARS.length; i++) carMatrix(CARM[i], trainS - CARS[i].at);
+  for (let i = TRAIN; i < CARS.length; i++) {   // tanks drive up and down their stretch of road
+    const c = CARS[i]; if (c.dead) continue;
+    c.z += c.dir * 4 * dt; if (c.z > c.z1) { c.z = c.z1; c.dir = -1; } else if (c.z < c.z0) { c.z = c.z0; c.dir = 1; }
+  }
+  for (let i = 0; i < CARS.length; i++) carM(CARM[i], i, trainS);
+  flak(dt);
   // Cannons: 10 rounds a second from alternate wings. Hot after 4 s of steady fire, cool again in 2 s
   const firing = !game.over && (game.fire || keys.has('Space'));
   if (game.hot) { game.heat -= dt / 2; if (game.heat <= 0) { game.heat = 0; game.hot = false; } }
@@ -445,7 +486,33 @@ function combat(dt) {
   } else { game.heat = Math.max(0, game.heat - dt / 2); game.gunWait = 0; }
   for (const q of shots) if (q.on) fly(q, dt);
   if (game.over) game.overT += dt;
-  else if (W.L.time - game.t <= 0 || trainS >= W.END) end('lose', game.loco ? 'Out of time: not enough wagons stopped.' : 'The train reached the tunnel.');
+  else if (timeLeft() <= 0 || trainS >= W.END) end('lose', game.loco ? 'Out of time: not enough wagons stopped.' : 'The train reached the tunnel.');
+}
+// Flak wagons aim where the plane will be in a second if it flies straight. A dark puff warns 0.6 s before the burst
+function flak(dt) {
+  for (const q of flakQ) {
+    if (!q.on) continue; q.t -= dt;
+    if (!q.warned && q.t <= .6) { q.warned = true; puff(q.x, q.y, q.z, 1.1, .7, -.9, 0, 1.2, .8); }
+    if (q.t > 0) continue;
+    q.on = false; sound.flak(Math.hypot(q.x - plane.x, q.y - plane.y, q.z - plane.z));
+    for (let k = 0; k < 5; k++) puff(q.x + (Math.random() - .5) * 5, q.y + (Math.random() - .5) * 4, q.z + (Math.random() - .5) * 5, 2.2, 2.5, -1, .3, 2.5, .8);
+    puff(q.x, q.y, q.z, 1.6, .25, 1, 0, 6, .9);
+    if (!game.over && plane.armor > 0 && Math.hypot(q.x - plane.x, q.y - plane.y, q.z - plane.z) < 8) {
+      plane.armor = Math.max(0, plane.armor - 12); flash = .8; sound.hit(); navigator.vibrate?.(50);
+      if (plane.armor <= 0) end('lose', 'Flak brought your plane down.');
+    }
+  }
+  if (game.over || plane.armor <= 0) return;
+  for (let i = 1; i < TRAIN; i++) {
+    const c = CARS[i]; if (c.m !== 'flak' || c.dead || hidden(i) || (c.flakT -= dt) > 0) continue;
+    c.flakT = 2.6 + Math.random() * 1.4;
+    const m = CARM[i]; if (Math.hypot(m[12] - plane.x, m[13] - plane.y, m[14] - plane.z) > 700) continue;
+    const q = flakQ.find(x => !x.on); if (!q) continue;
+    const cp = Math.cos(plane.pitch), v = plane.speed;
+    q.x = plane.x + Math.sin(plane.yaw) * cp * v; q.y = plane.y + Math.sin(plane.pitch) * v; q.z = plane.z + Math.cos(plane.yaw) * cp * v;
+    q.t = 1; q.warned = false; q.on = true;
+    puff(m[12] + m[8] * 2.4, m[13] + 4.3, m[14] + m[10] * 2.4, .6, .3, 1, 0, 3, .9);   // muzzle flash
+  }
 }
 function launch() {
   if (mode !== 'play' || game.over || game.rockets <= 0) return;
@@ -470,8 +537,8 @@ function assist(ox, oy, oz) {
   let best = 6 * D, bx = 0, by = 0, bz = 0, found = false;
   for (let i = 0; i < CARS.length; i++) {
     if (CARS[i].dead || hidden(i)) continue;
-    const m = CARM[i], t = Math.hypot(m[12] - ox, m[14] - oz) / 300;
-    let x = m[12] + m[4] * 2 + m[8] * trainV * t - ox, y = m[13] + m[5] * 2 + m[9] * trainV * t - oy, z = m[14] + m[6] * 2 + m[10] * trainV * t - oz;
+    const m = CARM[i], t = Math.hypot(m[12] - ox, m[14] - oz) / 300 * (CARS[i].tank ? 4 : trainV), up = CARS[i].tank ? 1.2 : 2;
+    let x = m[12] + m[4] * up + m[8] * t - ox, y = m[13] + m[5] * up + m[9] * t - oy, z = m[14] + m[6] * up + m[10] * t - oz;
     const l = Math.hypot(x, y, z); x /= l; y /= l; z /= l;
     const a = Math.acos(clamp(x * AIM[0] + y * AIM[1] + z * AIM[2], -1, 1));
     if (a < best) { best = a; bx = x; by = y; bz = z; found = true; }
@@ -482,14 +549,14 @@ function assist(ox, oy, oz) {
 }
 const LOCAL = new Float32Array(6);
 function toLocal(m, x, y, z, o) { const dx = x - m[12], dy = y - m[13], dz = z - m[14]; LOCAL[o] = dx * m[0] + dy * m[1] + dz * m[2]; LOCAL[o + 1] = dx * m[4] + dy * m[5] + dz * m[6]; LOCAL[o + 2] = dx * m[8] + dy * m[9] + dz * m[10]; }
-const halfLen = i => (i === 0 ? 6 : 4.7);
+const LO = new Float32Array(3), HI = new Float32Array(3);
 function hitCar(ax, ay, az, bx, by, bz) {   // the first wagon a path crosses, as a box in the wagon's own frame
   let hit = -1; HITT = 2;
   for (let i = 0; i < CARS.length; i++) {
     if (hidden(i)) continue;
     const m = CARM[i]; if (Math.hypot(m[12] - ax, m[14] - az) > 30) continue;
     toLocal(m, ax, ay, az, 0); toLocal(m, bx, by, bz, 3);
-    const lo = [-1.5, .3, -halfLen(i)], hi = [1.5, 4.1, halfLen(i)];
+    const b = CARS[i].box, lo = LO, hi = HI; lo[0] = -b[0]; lo[1] = b[1]; lo[2] = -b[3]; hi[0] = b[0]; hi[1] = b[2]; hi[2] = b[3];
     let t0 = 0, t1 = 1, ok = true;
     for (let k = 0; k < 3 && ok; k++) {
       const a = LOCAL[k], d = LOCAL[k + 3] - a;
@@ -503,7 +570,7 @@ function hitCar(ax, ay, az, bx, by, bz) {   // the first wagon a path crosses, a
 }
 function boxDist(i, x, y, z) {
   toLocal(CARM[i], x, y, z, 0);
-  const dx = Math.max(Math.abs(LOCAL[0]) - 1.5, 0), dy = Math.max(LOCAL[1] - 4.1, .3 - LOCAL[1], 0), dz = Math.max(Math.abs(LOCAL[2]) - halfLen(i), 0);
+  const b = CARS[i].box, dx = Math.max(Math.abs(LOCAL[0]) - b[0], 0), dy = Math.max(LOCAL[1] - b[2], b[1] - LOCAL[1], 0), dz = Math.max(Math.abs(LOCAL[2]) - b[3], 0);
   return Math.hypot(dx, dy, dz);
 }
 function fly(q, dt) {
@@ -526,20 +593,28 @@ function impact(q, x, y, z, car) {
 }
 function damage(i, n) {
   const c = CARS[i]; if (c.dead) return;
+  if (W.L.burst && !c.tank && !game.loco && game.burstT < -1.5) game.burstT = 1.5;   // Night Express: a hit makes the train surge for a moment
   c.hp -= n; if (c.hp > 0) return;
   c.dead = true; c.hp = 0;
   const m = CARM[i]; boom(m[12] + m[4] * 2, m[13] + m[5] * 2, m[14] + m[6] * 2, 2); sound.boom(true); navigator.vibrate?.(90);
-  if (i === 0) { game.loco = true; game.score += 500; sound.whistle(true); } else { game.wagons++; game.score += 200; }
-  if (c.m === 'tanker') { if (i > 0) damage(i - 1, 80); if (i + 1 < CARS.length) damage(i + 1, 80); }   // tankers take their neighbours with them
+  if (c.tank) game.score += 300; else if (i === 0) { game.loco = true; game.score += 500; sound.whistle(true); } else { game.wagons++; game.score += 200; }
+  if (c.m === 'tanker') { damage(i - 1, 80); if (i + 1 < TRAIN) damage(i + 1, 80); }   // tankers take their neighbours with them
   if (!game.over && game.loco && game.wagons >= W.L.need) end('win', 'Train stopped!');
 }
 function end(kind, why) {
   if (game.over) return;
   game.over = kind; game.why = why; game.overT = 0; game.fire = false;
-  if (kind !== 'win') return;
-  const left = Math.max(0, W.L.time - game.t);
+  if (kind !== 'win') {
+    if (W.n >= LEVELS.length && game.total > 0) { const b = settings.best.E || { score: 0, rounds: 0 }; game.best = game.total > b.score; settings.best.E = { score: Math.max(b.score, game.total), rounds: Math.max(b.rounds, round) }; save(); }
+    return;
+  }
+  const left = Math.max(0, timeLeft());
   game.score += Math.floor(left) * 10 + plane.armor * 5;
   game.stars = 1 + (left >= W.L.time / 2) + (plane.armor >= 75);
+  if (W.n >= LEVELS.length) {   // Endless keeps a running total over the rounds
+    game.total += game.score; const b = settings.best.E || { score: 0, rounds: 0 };
+    game.best = game.total > b.score; settings.best.E = { score: Math.max(b.score, game.total), rounds: Math.max(b.rounds, round + 1) }; save(); return;
+  }
   const b = settings.best[W.n + 1] || { score: 0, stars: 0 };
   game.best = game.score > b.score;
   settings.best[W.n + 1] = { score: Math.max(b.score, game.score), stars: Math.max(b.stars, game.stars) }; save();
@@ -550,8 +625,16 @@ function showOver() {
   const win = game.over === 'win';
   $('overTitle').textContent = win ? 'Train stopped!' : 'The train got away';
   $('overText').textContent = win ? `${'★'.repeat(game.stars)}${'☆'.repeat(3 - game.stars)}  ${game.stars === 3 ? 'A perfect run.' : game.stars === 2 ? 'Nearly perfect.' : 'Stopped it.'}` : game.why;
-  $('overScore').innerHTML = win ? `${game.score}<small>${game.best ? 'New best score' : `Best: ${settings.best[W.n + 1].score}`}</small>` : '';
-  $('over').hidden = false; $('again').focus();
+  const E = W.n >= LEVELS.length, next = win && (E || W.n + 1 <= LEVELS.length);
+  if (E) {
+    $('overTitle').textContent = win ? `Round ${round + 1} cleared!` : 'The train got away';
+    $('overScore').innerHTML = game.total ? `${game.total}<small>${game.best ? 'New best total' : `Best total: ${settings.best.E.score}`}</small>` : '';
+  } else $('overScore').innerHTML = win ? `${game.score}<small>${game.best ? 'New best score' : `Best: ${settings.best[W.n + 1].score}`}</small>` : '';
+  if (win && W.n === 4 && game.best && !settings.shownWinter) $('overText').textContent += ' Winter paint unlocked: pick it on the level screen.';
+  if (win && W.n === LEVELS.length - 1) $('overText').textContent += ' Endless mode unlocked.';
+  $('next').hidden = !next; $('next').textContent = E ? 'Next round' : W.n === LEVELS.length - 1 ? 'Endless' : 'Next level';
+  $('again').textContent = E && !win ? 'Start again' : 'Fly again';
+  $('over').hidden = false; (next ? $('next') : $('again')).focus();
 }
 
 /* ---------- smoke, fire and steam ---------- */
@@ -628,6 +711,7 @@ const sound = (() => {
     rocket() { burst(.8, 2600, 380, 'bandpass', .3); },
     boom(big) { burst(big ? 1.6 : .7, 1000, 60, 'lowpass', big ? 1 : .55); },
     hit() { burst(.3, 700, 90, 'lowpass', .6); },
+    flak(d) { const v = clamp(60 / (d + 20), .08, .9); burst(.5, 1200, 90, 'lowpass', v); tone('square', 90, 40, .15, v * .1); },
     whistle(sad) { if (sad) tone('sine', 620, 380, 1.2, .1); else { tone('sine', 523, 523, .9, .09); tone('sine', 659, 659, .9, .08); } },
   };
 })();
@@ -643,7 +727,7 @@ function project(x, y, z) {
   PT.on = w > 0; return PT;
 }
 function hud() {
-  const left = Math.max(0, Math.ceil(W.L.time - game.t));
+  const left = Math.max(0, Math.ceil(timeLeft()));
   setText('clock', `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
   setText('scoreN', String(game.score));
   setText('rocketN', String(game.rockets));
@@ -684,6 +768,9 @@ function useCommon(pr) {
   gl.useProgram(pr.p); const u = pr.u;
   if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, VP);
   if (u.uSun) gl.uniform3fv(u.uSun, SUN);
+  if (u.uSunC) gl.uniform3fv(u.uSunC, SUNC);
+  if (u.uAmb) gl.uniform3fv(u.uAmb, AMB);
+  if (u.uAir) gl.uniform2fv(u.uAir, AIR);
   if (u.uCam) gl.uniform3fv(u.uCam, cam.eye);
   if (u.uFar) gl.uniform1f(u.uFar, far());
   if (u.uMap) gl.uniform3f(u.uMap, mapX, mapZ, MAP);
@@ -739,7 +826,7 @@ function render(alpha, dt) {
   u = useCommon(P.cast);
   gl.uniform3fv(u.uLight, STEEP); gl.uniform1f(u.uGround, W.ground(s.x, s.z)); gl.uniform1f(u.uDark, .55); draw(models.plane, MODEL, u);
   gl.uniform3fv(u.uLight, LONG); gl.uniform1f(u.uDark, .6);
-  for (const c of CARS) { const cs = ts - c.at; if (cs > W.END + 25) continue; carMatrix(TMP, cs); gl.uniform1f(u.uGround, TMP[13] - .4); draw(models[c.m], TMP, u); }
+  for (let i = 0; i < CARS.length; i++) { if (gone(i, ts)) continue; carM(TMP, i, ts); gl.uniform1f(u.uGround, TMP[13] - (CARS[i].tank ? 0 : .4)); draw(models[CARS[i].m], TMP, u); }
   gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND);
 
   // 2. The scene
@@ -753,12 +840,13 @@ function render(alpha, dt) {
   gl.uniformMatrix4fv(u.uModel, false, IDENT); gl.bindVertexArray(G.terrainVao); gl.drawArrays(gl.TRIANGLES, 0, SLOTS * SLOT_VERTS); tris += slotOf.size * SLOT_VERTS / 3; calls++;
   draw(models.line, IDENT, u);
   gl.uniform1f(u.uShade, 0);
-  for (const c of CARS) { const cs = ts - c.at; if (cs > W.END + 25) continue; carMatrix(TMP, cs); gl.uniform1f(u.uTint, c.dead ? .3 : 1); draw(models[c.m], TMP, u); }
+  for (let i = 0; i < CARS.length; i++) { if (gone(i, ts)) continue; carM(TMP, i, ts); gl.uniform1f(u.uTint, CARS[i].dead ? .3 : 1); draw(models[CARS[i].m], TMP, u); }
   gl.uniform1f(u.uTint, 1);
   u = useCommon(P.tree);
   if (nearN) { gl.bindVertexArray(G.nearVao); gl.bindBuffer(gl.ARRAY_BUFFER, G.treeBuf); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 16, 0); gl.drawArraysInstanced(gl.TRIANGLES, 0, G.nearModel.count, nearN); tris += nearN * G.nearModel.count / 3; calls++; }
   if (farN) { gl.bindVertexArray(G.farVao); gl.bindBuffer(gl.ARRAY_BUFFER, G.treeBuf); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 16, G.farStart * 16); gl.drawArraysInstanced(gl.TRIANGLES, 0, G.farModel.count, farN); tris += farN * G.farModel.count / 3; calls++; }
-  u = useCommon(P.plane); gl.uniform1f(u.uWinter, 0); draw(models.plane, MODEL, u);
+  if (W.L.snow) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); u = useCommon(P.snow); gl.uniform1f(u.uT, simT); gl.uniform1f(u.uPx, cv.height / 700); gl.bindVertexArray(G.sky); gl.drawArrays(gl.POINTS, 0, 1500); calls++; gl.depthMask(true); gl.disable(gl.BLEND); }
+  u = useCommon(P.plane); gl.uniform1f(u.uWinter, settings.winter && settings.best[5] ? 1 : 0); draw(models.plane, MODEL, u);
   propA += dt * 47; const c = Math.cos(propA), n = Math.sin(propA);
   TMP.set(IDENT); TMP[0] = c; TMP[1] = n; TMP[4] = -n; TMP[5] = c; TMP[13] = .02; TMP[14] = 5.36; mul(PROPM, MODEL, TMP); draw(models.prop, PROPM, u);
   // 3. Smoke, fire and tracers, see-through, last
@@ -843,12 +931,44 @@ function resume() {
   $('paused').hidden = true; mode = 'play'; last = 0; acc = 0; kit.keepAwake(true);
   if (control === 'tilt') recenter();
 }
-$('go').onclick = begin;
-$('again').onclick = () => {
-  $('over').hidden = true; startLevel(W.n); resetRun(); mode = 'play'; last = 0; acc = 0; kit.keepAwake(true);
+/* ---------- level picker: finishing a level unlocks the next, level 6 unlocks Endless ---------- */
+const open = n => n === 0 || !!settings.best[n] || DEBUG;
+let pick = 0;
+function brief(n) {
+  const L = n < LEVELS.length ? LEVELS[n] : endless(0), notes = [];
+  if (L.flak) notes.push(`${L.flak === 1 ? 'A flak wagon shoots' : `${L.flak} flak wagons shoot`} back: when a dark puff appears ahead, turn.`);
+  if (L.tunnels) notes.push('The train hides in two short tunnels on the way.');
+  if (L.snow) notes.push('Falling snow: you can see only 300 m.');
+  if (L.dusk) notes.push('Dusk, sharp curves, and the train surges ahead when hit.');
+  if (n === 0) notes.push('Tanks on the road are worth bonus points.');
+  return n < LEVELS.length ? `<b>Level ${n + 1}, ${L.name}.</b> Stop the engine and ${L.need} of its ${L.wagons} wagons before the train reaches the tunnel. ${notes.join(' ')}`
+    : `<b>Endless.</b> Round after round on new land, the train 5% faster each time, up to 4 flak wagons. Stop the engine and 6 wagons each round.`;
+}
+function menu() {
+  const box = $('levels'); box.textContent = '';
+  for (let n = 0; n <= LEVELS.length; n++) {
+    const b = document.createElement('button'), E = n === LEVELS.length, best = E ? settings.best.E : settings.best[n + 1];
+    b.type = 'button'; b.disabled = !open(n); b.className = 'lvl' + (n === pick ? ' on' : '');
+    b.innerHTML = E ? `Endless<small>${best ? `${best.rounds} round${best.rounds === 1 ? '' : 's'}` : open(n) ? 'new' : 'locked'}</small>`
+      : `${n + 1}<small>${best ? '★'.repeat(best.stars) + '☆'.repeat(3 - best.stars) : open(n) ? 'new' : 'locked'}</small>`;
+    b.setAttribute('aria-label', E ? 'Endless mode' : `Level ${n + 1}, ${LEVELS[n].name}${b.disabled ? ', locked' : ''}`);
+    b.onclick = () => { pick = n; menu(); };
+    box.appendChild(b);
+  }
+  $('brief').innerHTML = brief(pick);
+  $('winterRow').hidden = !settings.best[5];
+}
+$('winter').checked = settings.winter; $('winter').onchange = e => { settings.winter = e.target.checked; save(); };
+function play(n, r = 0) {
+  $('over').hidden = true; $('start').hidden = true; document.body.classList.add('playing');
+  startLevel(n, r); resetRun(); mode = 'play'; last = 0; acc = 0; kit.keepAwake(true);
   if (control === 'tilt') recenter();
   sound.start(); sound.whistle(false);
-};
+}
+$('go').onclick = () => { startLevel(pick); begin(); };
+$('again').onclick = () => play(W.n, W.n >= LEVELS.length && game.over === 'win' ? round : 0);
+$('next').onclick = () => W.n >= LEVELS.length ? play(W.n, round + 1) : play(W.n + 1);
+$('toMenu').onclick = () => { $('over').hidden = true; document.body.classList.remove('playing'); mode = 'menu'; pick = Math.min(W.n, LEVELS.length); menu(); $('start').hidden = false; };
 const fireBtn = $('fire');
 fireBtn.addEventListener('pointerdown', e => { e.preventDefault(); fireBtn.setPointerCapture(e.pointerId); game.fire = true; });
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) fireBtn.addEventListener(ev, () => { game.fire = false; });
@@ -866,8 +986,10 @@ $('debug').hidden = !DEBUG;
 cv.addEventListener('webglcontextlost', e => { e.preventDefault(); });
 cv.addEventListener('webglcontextrestored', () => { setupGL(); });
 
-startLevel(clamp((+params.get('level') || 1) - 1, 0, SNOW.LEVELS.length - 1));
+for (let n = LEVELS.length; n >= 0; n--) if (open(n)) { pick = n; break; }
+if (DEBUG && params.get('level')) pick = clamp(+params.get('level') - 1, 0, LEVELS.length);
+startLevel(pick); menu();
 setupGL(); resetRun(); resize();
 raf = requestAnimationFrame(frame);
-window.SNOWLINE = { plane, game, CARS, damage, hitCar, CARM, get W() { return W; }, input, tilt, stats: () => ({ fps, tris: Math.round(tris), calls, trees: nearN + farN }) };
+window.SNOWLINE = { plane, game, CARS, damage, hitCar, CARM, flakQ, play, settings, get round() { return round; }, get TRAIN() { return TRAIN; }, get W() { return W; }, input, tilt, stats: () => ({ fps, tris: Math.round(tris), calls, trees: nearN + farN }) };
 })();

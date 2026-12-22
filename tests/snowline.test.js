@@ -2,7 +2,7 @@
 // node --test tests/
 const test = require('node:test');
 const assert = require('node:assert');
-const { tiltFromSensor, makeWorld, LEVELS, D } = require('../site/snowline/core.js');
+const { endless, clearStretches, trainLength, tiltFromSensor, makeWorld, LEVELS, D } = require('../site/snowline/core.js');
 
 test('tilt maths matches the table in the spec', () => {
   const rows = [
@@ -24,7 +24,9 @@ for (let n = 0; n < LEVELS.length; n++) test(`level ${n + 1}: land, railway and 
     assert.ok(Math.abs(W.sAt(z) - s) < 0.01, 'distance along the rails converts both ways');
     if (z < W.zEnd - 10) {
       const x = W.railX(z);
-      for (const off of [0, 5, 10, 20]) assert.ok(Math.abs(W.ground(x + off, z) - W.railY(z)) < 0.05, `flat beside the rails at s=${s}`);
+      const under = W.tunnels.some(t => z > t.za - 6 && z < t.zb + 6);
+      if (!under) for (const off of [0, 5, 10, 20]) assert.ok(Math.abs(W.ground(x + off, z) - W.railY(z)) < 0.05, `flat beside the rails at s=${s}`);
+      if (W.inTunnel(s)) assert.ok(W.ground(x, z) - W.railY(z) > 4.5, `tunnel roof over the train at s=${s}`);
       assert.ok(Math.abs(W.zAt(s + 7) - z) <= 7.0001, 'no jumps in the line');
     }
   }
@@ -34,4 +36,24 @@ for (let n = 0; n < LEVELS.length; n++) test(`level ${n + 1}: land, railway and 
     assert.ok(k <= 100);
     for (let i = 0; i < k; i++) assert.ok(Math.abs(out[i * 4] - W.railX(out[i * 4 + 2])) >= 14, 'trees keep clear of the rails');
   }
+});
+
+// Section 9: every level needs at least three clear stretches of 8 s or more where the whole train is in the open
+const fair = (W) => {
+  const runs = clearStretches(W, trainLength(W.L.wagons));
+  const windows = runs.reduce((a, r) => a + Math.floor(r / 8), 0);
+  assert.ok(windows >= 3, `${W.L.name}: clear stretches ${runs.map(r => r.toFixed(1)).join(', ')}`);
+  if (W.tunnels.length) assert.ok(runs.filter(r => r >= 8).length >= 3, `${W.L.name}: three separate clear stretches around the tunnels`);
+};
+test('every level has three clear stretches of 8 s or more', () => { for (let n = 0; n < LEVELS.length; n++) fair(makeWorld(n)); });
+test('Endless: faster each round up to 28 m/s, up to 4 flak wagons, and still fair', () => {
+  let v = 0;
+  for (let r = 0; r < 12; r++) {
+    const L = endless(r);
+    assert.ok(L.speed >= v && L.speed <= 28 && L.flak <= 4, `round ${r + 1}`); v = L.speed;
+    const W = makeWorld(6, 5000 + r * 31, L);
+    assert.ok(Math.abs(W.END - W.START - L.speed * L.time) < 1e-9);
+    fair(W);
+  }
+  assert.strictEqual(endless(20).speed, 28);
 });

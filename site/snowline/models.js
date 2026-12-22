@@ -97,7 +97,7 @@ MODELS.tree = (far) => {
       const ym = y0 + (y1 - y0) * .3;
       B.tri([0, y1, 0], at(a, r * .7, ym), at(b, r * .7, ym), G[k]);
       B.tri(at(a, r * .7, ym), at(a, r, y0), at(b, r * .7, ym), G[k]);
-      B.tri(at(b, r * .7, ym), at(a, r, y0), at(b, r, y0), SN);
+      if (k < 2) B.tri(at(b, r * .7, ym), at(a, r, y0), at(b, r, y0), SN);   // 40 triangles: the small top cone has no snowy rim
     }
   });
   return B.build();
@@ -148,19 +148,46 @@ MODELS.coal = () => {
   B.tri(top, [1.35, 2.5, -4.3], [1.35, 2.5, 4.3], [200, 206, 216]); B.tri(top, [-1.35, 2.5, 4.3], [-1.35, 2.5, -4.3], [200, 206, 216]);
   return B.build();
 };
+MODELS.flak = () => {   // a flat wagon with a sandbag ring and a twin anti-aircraft gun
+  const B = builder(); underframe(B);
+  const DECK = [58, 52, 46], BAG = [118, 110, 92], GUN = [44, 48, 46], SN = [228, 234, 244];
+  B.box(-1.4, 1.4, 1.15, 1.4, -4.5, 4.5, DECK);
+  B.box(-1.35, 1.35, 1.4, 2.2, -2.4, -1.9, BAG); B.box(-1.35, 1.35, 1.4, 2.2, 1.9, 2.4, BAG);
+  B.box(-1.35, -.9, 1.4, 2.2, -1.9, 1.9, BAG); B.box(.9, 1.35, 1.4, 2.2, -1.9, 1.9, BAG);
+  B.box(-1.36, 1.36, 2.2, 2.3, -2.4, 2.4, SN, SN);
+  B.cylY(0, 0, 1.4, 2.3, .6, 8, GUN);
+  B.box(-.45, .45, 2.3, 2.9, -.5, .5, GUN);
+  for (const x of [-.22, .22]) B.loft([[[x - .07, 2.7, .3], [x + .07, 2.7, .3], [x + .07, 2.84, .3], [x - .07, 2.84, .3]], [[x - .05, 4.3, 2.4], [x + .05, 4.3, 2.4], [x + .05, 4.4, 2.4], [x - .05, 4.4, 2.4]]], GUN);
+  B.box(-1.2, -.5, 1.4, 1.9, 3, 4.2, [70, 64, 50]);   // ammunition boxes
+  return B.build();
+};
+MODELS.tank = () => {   // y = 0 is the ground, +z forward; no markings
+  const B = builder(), H = [62, 66, 68], D = [44, 47, 49], T = [30, 30, 31], SN = [226, 232, 242];
+  for (const s of [1, -1]) {
+    B.box(s * 1.05, s * 1.7, .1, .95, -3, 3, T);
+    for (const z of [-2.2, -1.1, 0, 1.1, 2.2]) B.cylX(s * 1.0, s * 1.75, .45, z, .4, 6, D);
+  }
+  B.box(-1.6, 1.6, .9, 1.55, -3.1, 2.6, H);
+  B.quad([-1.6, 1.55, 2.6], [1.6, 1.55, 2.6], [1.6, .9, 3.3], [-1.6, .9, 3.3], H);
+  B.tri([-1.6, 1.55, 2.6], [-1.6, .9, 3.3], [-1.6, .9, 2.6], H); B.tri([1.6, 1.55, 2.6], [1.6, .9, 2.6], [1.6, .9, 3.3], H);
+  B.loft([1.55, 2.35].map((y, k) => { const r = k ? .82 : 1; return [[-1.05 * r, y, -1.3 * r], [1.05 * r, y, -1.3 * r], [1.15 * r, y, .9 * r], [-1.15 * r, y, .9 * r]]; }), H);   // turret
+  B.cylZ(0, 2, .8, 4.4, .1, 6, D);
+  B.box(-.9, .3, 2.35, 2.42, -1, .2, SN, SN); B.box(-1.4, -.2, 1.55, 1.6, -2.8, -1.6, SN, SN); B.box(.4, 1.4, 1.55, 1.6, 1.2, 2.2, SN, SN);
+  return B.build();
+};
 
 /* ---------- the railway, road and tunnel mouth for a whole level, as one mesh ---------- */
 MODELS.line = (W) => {
   const B = builder(), RAIL = [52, 52, 56], TOP = [150, 152, 158], SLEEP = [70, 54, 42], BAL = [132, 126, 122], ROAD = [196, 192, 188], RUT = [150, 140, 132];
   const along = (s, off, y) => { const z = W.zAt(s), z2 = W.zAt(s + .5), x = W.railX(z), dx = W.railX(z2) - x, dz = z2 - z, l = Math.hypot(dx, dz); return [x + dz / l * off, W.railY(z) + y, z - dx / l * off]; };
-  for (let s = W.sAt(W.zFirst); s < W.END; s += 4) {
-    const e = Math.min(s + 4, W.END);
+  for (let s = W.sAt(W.zFirst); s < W.END; s += 8) {   // 8 m pieces keep the whole line light
+    const e = Math.min(s + 8, W.END);
     B.quad(along(s, -2.2, .02), along(e, -2.2, .02), along(e, 2.2, .02), along(s, 2.2, .02), BAL);
     for (const r of [-.75, .75]) {
       B.quad(along(s, r - .06, .32), along(e, r - .06, .32), along(e, r + .06, .32), along(s, r + .06, .32), TOP);
       B.quad(along(s, r + .06 * Math.sign(r), .05), along(e, r + .06 * Math.sign(r), .05), along(e, r + .06 * Math.sign(r), .32), along(s, r + .06 * Math.sign(r), .32), RAIL);
     }
-    for (const k of [0, 2]) B.quad(along(s + k, -1.25, .14), along(s + k + .7, -1.25, .14), along(s + k + .7, 1.25, .14), along(s + k, 1.25, .14), SLEEP);
+    for (const k of [0, 2, 4, 6]) B.quad(along(s + k, -1.25, .14), along(s + k + .7, -1.25, .14), along(s + k + .7, 1.25, .14), along(s + k, 1.25, .14), SLEEP);
   }
   // A packed-snow road that sometimes runs beside the line
   for (let z = W.zFirst; z < W.zEnd; z += 4) {
@@ -169,18 +196,22 @@ MODELS.line = (W) => {
     B.quad(p(z, -3), p(z + 4, -3), p(z + 4, 3), p(z, 3), ROAD);
     for (const o of [-1.4, 1.4]) { const q = (zz, d) => { const v = p(zz, o + d); v[1] += .02; return v; }; B.quad(q(z, -.3), q(z + 4, -.3), q(z + 4, .3), q(z, .3), RUT); }
   }
-  // Tunnel mouth: a stone wall with a dark opening, snow on top
-  const z = W.zEnd, x = W.railX(z), y = W.railY(z), z2 = W.zAt(W.END + 1), ang = Math.atan2(W.railX(z2) - x, z2 - z), c = Math.cos(ang), sn = Math.sin(ang);
-  const P = (lx, ly, lz) => [x + lx * c + lz * sn, y + ly, z - lx * sn + lz * c];
-  const box = (x0, x1, y0, y1, z0, z1, col) => {
-    const q = (a, b, d, e) => B.quad(P(...a), P(...b), P(...d), P(...e), col);
-    q([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]); q([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]);
-    q([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]); q([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]);
+  // Tunnel mouths: a stone wall with a dark opening, snow on top. dir is the way into the hill
+  const portal = (s, dir, deep) => {
+    const z = W.zAt(s), x = W.railX(z), y = W.railY(z), z2 = W.zAt(s + dir), ang = Math.atan2(W.railX(z2) - x, z2 - z), c = Math.cos(ang), sn = Math.sin(ang);
+    const P = (lx, ly, lz) => [x + lx * c + lz * sn, y + ly, z - lx * sn + lz * c];
+    const box = (x0, x1, y0, y1, z0, z1, col) => {
+      const q = (a, b, d, e) => B.quad(P(...a), P(...b), P(...d), P(...e), col);
+      q([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]); q([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]);
+      q([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]); q([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]);
+    };
+    const STONE = [112, 108, 104], DARK = [10, 10, 12];
+    box(-14, -3, -3, 13, 0, 6, STONE); box(3, 14, -3, 13, 0, 6, STONE); box(-3, 3, 7, 13, 0, 6, STONE);
+    box(-14.3, 14.3, 13, 13.5, -.3, 6.3, [230, 236, 246]);
+    box(-3, 3, -.5, 7, .3, deep, DARK);
   };
-  const STONE = [112, 108, 104], DARK = [10, 10, 12];
-  box(-14, -3, -3, 13, 0, 6, STONE); box(3, 14, -3, 13, 0, 6, STONE); box(-3, 3, 7, 13, 0, 6, STONE);
-  box(-14.3, 14.3, 13, 13.5, -.3, 6.3, [230, 236, 246]);
-  box(-3, 3, -.5, 7, .3, 30, DARK);
+  portal(W.END, 1, 30);
+  for (const t of W.tunnels) { portal(t.sa, 1, 14); portal(t.sb, -1, 14); }
   return B.build();
 };
 window.MODELS = MODELS;

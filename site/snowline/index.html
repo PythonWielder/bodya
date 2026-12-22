@@ -33,6 +33,12 @@
   .opts input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--red); }
   .opts input[type=range] { flex: 1; accent-color: var(--red); min-height: 32px; }
   #recenter { margin-top: 8px; }
+  #levels { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 4px 0 8px; }
+  .lvl { min-width: 48px; min-height: 52px; padding: 4px 8px; border-radius: 8px; border: 2px solid #1d2a2433; background: #fff; color: var(--ink); font: inherit; font-weight: 700; font-size: 18px; cursor: pointer; }
+  .lvl small { display: block; font-size: 11px; font-weight: 400; color: #8a5a00; letter-spacing: 1px; }
+  .lvl.on { border-color: var(--red); box-shadow: 0 0 0 2px var(--red); } .lvl:disabled { opacity: .45; cursor: default; }
+  #winterRow { display: flex; justify-content: center; align-items: center; gap: 10px; min-height: 44px; } #winterRow[hidden] { display: none; }
+  #winterRow input { width: 22px; height: 22px; accent-color: var(--red); }
   #hud { position: absolute; inset: 0; pointer-events: none; color: #fff; text-shadow: 0 1px 3px #000b; font-weight: 700; display: none; }
   .playing #hud { display: block; }
   .stat { position: absolute; top: calc(10px + env(safe-area-inset-top)); display: flex; gap: 14px; align-items: center; font-size: 15px; }
@@ -88,7 +94,9 @@
     <section class="sheet" id="start">
       <h2>Snowline</h2>
       <p>A train is running for the tunnel at the end of the line. Fly low over the forest and catch it.</p>
-      <p class="flow"><b>Level 1, First Snow.</b> Stop the engine and 3 of its 6 wagons before the train reaches the tunnel.</p>
+      <div id="levels" role="group" aria-label="Levels"></div>
+      <p class="flow" id="brief"></p>
+      <label class="opts" id="winterRow" hidden><input type="checkbox" id="winter"> Winter paint</label>
       <button class="go" id="go" type="button">Start</button>
       <p class="keys touch">Tilt the phone to fly: turn it like a steering wheel to bank, tip the top edge away from you to climb, toward you to dive. Hold FIRE with your right thumb for the cannons, tap ROCKET with your left. Landscape is best.</p>
       <p class="keys mouse">Arrow keys or A and D to bank, Up to dive and Down to climb, like a flight stick. Space fires the cannons, Shift launches a rocket. P or Esc to pause.</p>
@@ -109,7 +117,9 @@
       <h2 id="overTitle"></h2>
       <p id="overText"></p>
       <p class="score" id="overScore"></p>
+      <button class="go" id="next" type="button" hidden>Next level</button>
       <button class="go" id="again" type="button">Fly again</button>
+      <button class="plain" id="toMenu" type="button">Levels</button>
       <div class="row"><a class="plain" href="/">Back to the arcade</a></div>
     </section>
 
