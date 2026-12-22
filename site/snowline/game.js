@@ -10,8 +10,9 @@ if (!gl) { $('nogl').hidden = false; $('start').hidden = true; return; }
 /* ---------- settings, kept in this browser ---------- */
 const KEY = 'bodya.snowline';
 let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
-const settings = { invert: !!saved.invert, sens: clamp(+saved.sens || 1, .5, 2) };
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} };
+const settings = { invert: !!saved.flip,   // 'flip', not the old 'invert': the default direction changed, so old choices start fresh
+  sens: clamp(+saved.sens || 1, .5, 2) };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ flip: settings.invert, sens: settings.sens })); } catch {} };
 
 let mode = 'menu';   // menu, play, paused
 const kit = KIT(document.createElement('canvas'), 1, { playing: () => mode === 'play', grab: () => {} });
