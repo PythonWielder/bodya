@@ -9,13 +9,20 @@ h1 svg { display: block; width: min(100%, 560px); height: auto; overflow: visibl
 .lead { font-size: 20px; line-height: 1.4; max-width: 34ch; margin: 24px 0 40px; }
 h1 { font-size: 40px; line-height: 1.1; text-wrap: balance; }
 .games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; list-style: none; margin: 0; padding: 0; }
-.game { display: flex; flex-direction: column; height: 100%; color: #fff; background: var(--ink); border-radius: 10px 10px 4px 4px; padding: 12px; text-decoration: none; }
+.game { position: relative; display: flex; flex-direction: column; color: #fff; background: var(--ink); border-radius: 10px 10px 4px 4px; padding: 12px; }
+.cover { position: relative; }
+#reading { position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 5px 8px; border-radius: 4px; background: var(--ink); font-size: 14px; line-height: 1.3; }
 .game img { display: block; width: 100%; height: auto; border-radius: 4px; }
 .game h2 { font-size: 28px; margin: 14px 4px 4px; }
 .game p { margin: 0 4px 14px; line-height: 1.4; }
-.play { margin-top: auto; text-align: center; background: var(--red); border-radius: 4px; padding: 12px; font-size: 20px; font-weight: 700; }
-.game:hover .play { background: #ab2716; }
+.shows { font-size: 15px; }
+/* The Play link covers the whole card; "How it was prompted" sits above it. */
+.play { margin-top: auto; text-align: center; color: #fff; text-decoration: none; background: var(--red); border-radius: 4px; padding: 12px; font-size: 20px; font-weight: 700; }
+.play::after { content: ""; position: absolute; inset: 0; }
+.play:hover { background: #ab2716; }
+.how { position: relative; margin-top: 4px; padding: 13px 12px; text-align: center; font-size: 15px; line-height: 20px; text-underline-offset: 3px; }
 :focus-visible { outline: 4px solid var(--red); outline-offset: 4px; }
+.game :focus-visible { outline-color: #fff; outline-offset: -4px; }
 footer { margin-top: 48px; font-size: 14px; }
 a { color: inherit; }
 @media (max-width: 720px) { .wrap { padding: 28px 16px 24px; } .lead { margin: 18px 0 24px; font-size: 18px; }

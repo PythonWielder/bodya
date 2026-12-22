@@ -8,9 +8,9 @@
 
 ### [▶ Play it at bodya.com](https://www.bodya.com)
 
-| [![Honk River: a red kayak heading for Canada geese](site/honk-river/cover.png)](https://www.bodya.com/honk-river/) | [![Honk Pong: a goose flying between two paddles](site/honk-pong/cover.png)](https://www.bodya.com/honk-pong/) | [![Snowline: a low-poly plane chasing a train at sunset](site/snowline/cover.webp)](https://www.bodya.com/snowline/) |
+| [![Snowline: a low-poly plane chasing a train at sunset](site/snowline/cover.webp)](https://www.bodya.com/snowline/) | [![Honk River: a red kayak heading for Canada geese](site/honk-river/cover.png)](https://www.bodya.com/honk-river/) | [![Honk Pong: a goose flying between two paddles](site/honk-pong/cover.png)](https://www.bodya.com/honk-pong/) |
 |:---:|:---:|:---:|
-| **Honk River**<br>Paddle 18 real miles through Fort Wayne at today's water flow | **Honk Pong**<br>Ping-pong, but the ball is a goose | **Snowline**<br>Tilt the phone to fly, stop the train before the tunnel |
+| **Snowline**<br>Tilt the phone to fly, stop the train before the tunnel | **Honk River**<br>Paddle 18 real miles through Fort Wayne at today's water flow | **Honk Pong**<br>Ping-pong, but the ball is a goose |
 
 </div>
 
@@ -47,7 +47,7 @@ flowchart LR
     end
 
     player -- "pages and games" --> cf
-    player -- "Honk River" --> usgs
+    player -- "front page and Honk River" --> usgs
 
     classDef sky fill:#9ccfee,stroke:#1a2747,color:#1a2747
     classDef land fill:#cfe5ae,stroke:#1d2a24,color:#1d2a24
@@ -102,10 +102,11 @@ flowchart LR
     class stand alt
 ```
 
-A reading is trusted only if it arrives within 8 seconds, is present and valid, and is recent enough to count as "now".
+The rules live in one file, [`site/shared/gauge.js`](site/shared/gauge.js). A reading is trusted only if it arrives within 8 seconds, is present and valid, and is recent enough to count as "now".
 
-| Game | Source | What it changes | Too old after |
+| Where | Source | What it changes | Too old after |
 |---|---|---|---|
+| Front page | USGS gauge 04182000 (St. Marys) | A small label with the flow and its time. No trustworthy reading, no label | 24 hours |
 | Honk River | USGS gauges [04182000](https://waterdata.usgs.gov/monitoring-location/USGS-04182000/) (St. Marys) and [04182900](https://waterdata.usgs.gov/monitoring-location/USGS-04182900/) (Maumee) | Speed of the current and width of the river | 24 hours |
 
 River flow can vary enormously between a dry spell and a flood, so the game uses a logarithmic scale and clamps it. High water is exciting, not unplayable:
@@ -194,7 +195,7 @@ site/                 exactly what gets published
 ├── honk-river/       kayak or canoe down the St. Marys and Maumee
 ├── honk-pong/        one or two players
 ├── snowline/         WebGL 2 flight game: core.js (testable maths), models.js, game.js
-└── shared/           birds, boats, sounds, joystick and layout for every game
+└── shared/           birds, boats, sounds, joystick, river gauge and layout
 infra/template.yaml   S3, CloudFront and the deploy role
 scripts/check.py      link checker
 tests/                Node tests for Snowline's maths

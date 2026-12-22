@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>bodya.com – a small, silly arcade</title>
-<meta name="description" content="Bodya is a small arcade of silly browser games: Snowline, Honk River and Honk Pong.">
+<title>bodya.com – three small games, built by prompting</title>
+<meta name="description" content="Three small games built by prompting an AI agent: Snowline, Honk River and Honk Pong. No game engine, no server to run, almost nothing to host.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="bodya.com">
-<meta property="og:title" content="bodya.com – a small, silly arcade">
-<meta property="og:description" content="Bodya is a small arcade of silly browser games: Snowline, Honk River and Honk Pong.">
+<meta property="og:title" content="bodya.com – three small games, built by prompting">
+<meta property="og:description" content="Three small games built by prompting an AI agent: Snowline, Honk River and Honk Pong. No game engine, no server to run, almost nothing to host.">
 <meta property="og:url" content="https://www.bodya.com/">
 <meta property="og:image" content="https://www.bodya.com/share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Four game pictures: a kayak among geese, geese over a park, a goose between paddles, and a plane chasing a train">
+<meta property="og:image:alt" content="Three game pictures: a plane chasing a train, a kayak among geese, and a goose between two paddles">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="msvalidate.01" content="FCE1791DE34237FA35B0B5E98D6007B0">
 <link rel="icon" href="/favicon.svg">
@@ -24,29 +24,37 @@
 <div class="wrap">
   <header>
     <h1><svg viewBox="0 0 296 76" role="img" aria-label="Bodya"><path fill="#1d2a24" transform="translate(5 5)" d="M0 0h9v9h-9zM10 0h9v9h-9zM20 0h9v9h-9zM30 0h9v9h-9zM0 10h9v9h-9zM40 10h9v9h-9zM0 20h9v9h-9zM40 20h9v9h-9zM0 30h9v9h-9zM10 30h9v9h-9zM20 30h9v9h-9zM30 30h9v9h-9zM0 40h9v9h-9zM40 40h9v9h-9zM0 50h9v9h-9zM40 50h9v9h-9zM0 60h9v9h-9zM10 60h9v9h-9zM20 60h9v9h-9zM30 60h9v9h-9zM70 0h9v9h-9zM80 0h9v9h-9zM90 0h9v9h-9zM60 10h9v9h-9zM100 10h9v9h-9zM60 20h9v9h-9zM100 20h9v9h-9zM60 30h9v9h-9zM100 30h9v9h-9zM60 40h9v9h-9zM100 40h9v9h-9zM60 50h9v9h-9zM100 50h9v9h-9zM70 60h9v9h-9zM80 60h9v9h-9zM90 60h9v9h-9zM120 0h9v9h-9zM130 0h9v9h-9zM140 0h9v9h-9zM150 0h9v9h-9zM120 10h9v9h-9zM160 10h9v9h-9zM120 20h9v9h-9zM160 20h9v9h-9zM120 30h9v9h-9zM160 30h9v9h-9zM120 40h9v9h-9zM160 40h9v9h-9zM120 50h9v9h-9zM160 50h9v9h-9zM120 60h9v9h-9zM130 60h9v9h-9zM140 60h9v9h-9zM150 60h9v9h-9zM180 0h9v9h-9zM220 0h9v9h-9zM180 10h9v9h-9zM220 10h9v9h-9zM190 20h9v9h-9zM210 20h9v9h-9zM200 30h9v9h-9zM200 40h9v9h-9zM200 50h9v9h-9zM200 60h9v9h-9zM250 0h9v9h-9zM260 0h9v9h-9zM270 0h9v9h-9zM240 10h9v9h-9zM280 10h9v9h-9zM240 20h9v9h-9zM280 20h9v9h-9zM240 30h9v9h-9zM250 30h9v9h-9zM260 30h9v9h-9zM270 30h9v9h-9zM280 30h9v9h-9zM240 40h9v9h-9zM280 40h9v9h-9zM240 50h9v9h-9zM280 50h9v9h-9zM240 60h9v9h-9zM280 60h9v9h-9z"/><path fill="#cf3421" d="M0 0h9v9h-9zM10 0h9v9h-9zM20 0h9v9h-9zM30 0h9v9h-9zM0 10h9v9h-9zM40 10h9v9h-9zM0 20h9v9h-9zM40 20h9v9h-9zM0 30h9v9h-9zM10 30h9v9h-9zM20 30h9v9h-9zM30 30h9v9h-9zM0 40h9v9h-9zM40 40h9v9h-9zM0 50h9v9h-9zM40 50h9v9h-9zM0 60h9v9h-9zM10 60h9v9h-9zM20 60h9v9h-9zM30 60h9v9h-9zM70 0h9v9h-9zM80 0h9v9h-9zM90 0h9v9h-9zM60 10h9v9h-9zM100 10h9v9h-9zM60 20h9v9h-9zM100 20h9v9h-9zM60 30h9v9h-9zM100 30h9v9h-9zM60 40h9v9h-9zM100 40h9v9h-9zM60 50h9v9h-9zM100 50h9v9h-9zM70 60h9v9h-9zM80 60h9v9h-9zM90 60h9v9h-9zM120 0h9v9h-9zM130 0h9v9h-9zM140 0h9v9h-9zM150 0h9v9h-9zM120 10h9v9h-9zM160 10h9v9h-9zM120 20h9v9h-9zM160 20h9v9h-9zM120 30h9v9h-9zM160 30h9v9h-9zM120 40h9v9h-9zM160 40h9v9h-9zM120 50h9v9h-9zM160 50h9v9h-9zM120 60h9v9h-9zM130 60h9v9h-9zM140 60h9v9h-9zM150 60h9v9h-9zM180 0h9v9h-9zM220 0h9v9h-9zM180 10h9v9h-9zM220 10h9v9h-9zM190 20h9v9h-9zM210 20h9v9h-9zM200 30h9v9h-9zM200 40h9v9h-9zM200 50h9v9h-9zM200 60h9v9h-9zM250 0h9v9h-9zM260 0h9v9h-9zM270 0h9v9h-9zM240 10h9v9h-9zM280 10h9v9h-9zM240 20h9v9h-9zM280 20h9v9h-9zM240 30h9v9h-9zM250 30h9v9h-9zM260 30h9v9h-9zM270 30h9v9h-9zM280 30h9v9h-9zM240 40h9v9h-9zM280 40h9v9h-9zM240 50h9v9h-9zM280 50h9v9h-9zM240 60h9v9h-9zM280 60h9v9h-9z"/></svg></h1>
-    <p class="lead">A small arcade of silly games. No accounts, no downloads, some geese.</p>
+    <p class="lead">Three small games, built by prompting an AI agent. No game engine, no server to run, almost nothing to host.</p>
   </header>
   <main>
     <ul class="games">
-      <li><a class="game" href="/honk-river/">
-        <img src="/honk-river/cover.png" width="720" height="600" alt="A red kayak heading for Canada geese on a winding river">
-        <h2>Honk River</h2>
-        <p>Paddle a kayak or canoe down the real rivers of Fort Wayne, at today’s real water flow. Armed with water balloons.</p>
-        <span class="play">Play</span></a></li>
-      <li><a class="game" href="/honk-pong/">
-        <img src="/honk-pong/cover.png" width="720" height="600" alt="A Canada goose flying between two paddles over a line of ducklings">
-        <h2>Honk Pong</h2>
-        <p>Ping-pong, but the ball is a goose, and it gets faster. Play the Goosefather, or a friend on the same phone.</p>
-        <span class="play">Play</span></a></li>
-      <li><a class="game" href="/snowline/">
-        <img src="/snowline/cover.webp" width="720" height="600" alt="A low-poly attack plane chasing a train across a snowy hill at sunset">
-        <h2>Snowline</h2>
-        <p>Tilt your phone to fly a low-poly attack plane over a snowy forest. Stop the train before it reaches the tunnel. Six levels, then Endless.</p>
-        <span class="play">Play</span></a></li>
+      <li class="game">
+        <div class="cover"><img src="/snowline/cover.webp" width="720" height="600" alt="A low-poly attack plane chasing a train across a snowy hill at sunset"></div>
+        <h2 id="snowline">Snowline</h2>
+        <p>Fly a low-poly attack plane over a snowy forest. Stop the train before it reaches the tunnel.</p>
+        <p class="shows"><b>What this shows:</b> 3D with no libraries and no image, model or sound files in the game, flown by tilting the phone.</p>
+        <a class="play" href="/snowline/" aria-describedby="snowline">Play</a>
+        <a class="how" href="https://github.com/PythonWielder/bodya/blob/main/prompts/snowline.md" aria-describedby="snowline">How it was prompted</a></li>
+      <li class="game">
+        <div class="cover"><img src="/honk-river/cover.png" width="720" height="600" alt="A red kayak heading for Canada geese on a winding river"><span id="reading" hidden></span></div>
+        <h2 id="honk-river">Honk River</h2>
+        <p>Paddle a kayak or canoe through Fort Wayne, armed with water balloons.</p>
+        <p class="shows"><b>What this shows:</b> A level built from federal survey data, running at today’s real river flow.</p>
+        <a class="play" href="/honk-river/" aria-describedby="honk-river">Play</a>
+        <a class="how" href="https://github.com/PythonWielder/bodya/blob/main/prompts/honk-river.md" aria-describedby="honk-river">How it was prompted</a></li>
+      <li class="game">
+        <div class="cover"><img src="/honk-pong/cover.png" width="720" height="600" alt="A Canada goose flying between two paddles over a line of ducklings"></div>
+        <h2 id="honk-pong">Honk Pong</h2>
+        <p>Ping-pong, but the ball is a goose.</p>
+        <p class="shows"><b>What this shows:</b> Two players on one phone, or a computer opponent that misjudges more as the goose speeds up.</p>
+        <a class="play" href="/honk-pong/" aria-describedby="honk-pong">Play</a>
+        <a class="how" href="https://github.com/PythonWielder/bodya/blob/main/prompts/honk-pong.md" aria-describedby="honk-pong">How it was prompted</a></li>
     </ul>
   </main>
   <footer>Made in Fort Wayne, Indiana. No geese were soaked. <a href="https://dan.sharlay.com/how-its-built/#bodya">How it’s built</a></footer>
 </div>
 <script src="/contours.js"></script>
+<script src="/shared/gauge.js"></script>
+<script src="/reading.js"></script>
 </body>
 </html>

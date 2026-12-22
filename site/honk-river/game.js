@@ -34,18 +34,6 @@ const mid = wy => W / 2 + at(R.x, wy) * 84;
 
 /* ---------- live river flow ---------- */
 const speedFor = q => clamp(.8 + .25 * Math.log10(Math.max(q, 1) / 100), .7, 1.4);
-async function gauge(site) {
-  const c = new AbortController(), t = setTimeout(() => c.abort(), 8000);
-  try {
-    const r = await fetch('https://api.waterdata.usgs.gov/ogcapi/v0/collections/latest-continuous/items?f=json&parameter_code=00060&monitoring_location_id=USGS-' + site, { signal: c.signal });
-    if (!r.ok) throw Error(r.status);
-    const p = (await r.json()).features[0].properties, v = Number(p.value);
-    // Missing readings come back null or as large negative numbers; a day-old reading is not "now".
-    if (p.value === null || !(v >= 0) || Date.now() - Date.parse(p.time) > 864e5) throw Error('no current reading');
-    return { v, time: new Date(p.time) };
-  } finally { clearTimeout(t); }
-}
-const cfs = v => Math.round(v).toLocaleString('en-US') + ' cu ft/s';
 Promise.all([gauge('04182000'), gauge('04182900')]).then(([a, b]) => {
   flow.marys = a.v; flow.maumee = b.v; flow.live = true;
   const k = speedFor(a.v), mood = k < .95 ? 'Low and lazy today.' : k < 1.15 ? 'A good steady push today.' : 'High and fast today. Good luck.';
