@@ -10,9 +10,9 @@ if (!gl) { $('nogl').hidden = false; $('start').hidden = true; return; }
 /* ---------- settings, kept in this browser ---------- */
 const KEY = 'bodya.snowline';
 let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
-const settings = { invert: !!saved.flip,   // 'flip', not the old 'invert': the default direction changed, so old choices start fresh
+const settings = { best: saved.best || {}, invert: !!saved.flip,   // 'flip', not the old 'invert': the default direction changed, so old choices start fresh
   sens: clamp(+saved.sens || 1, .5, 2) };
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ flip: settings.invert, sens: settings.sens })); } catch {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ flip: settings.invert, sens: settings.sens, best: settings.best })); } catch {} };
 
 let mode = 'menu';   // menu, play, paused
 const kit = KIT(document.createElement('canvas'), 1, { playing: () => mode === 'play', grab: () => {} });
@@ -47,8 +47,8 @@ vec3 faceNormal(vec3 wp) { vec3 n = normalize(cross(dFdx(wp), dFdy(wp))); return
 const SRC = {
   world: [`in vec3 aPos; in vec4 aCol; uniform mat4 uVP, uModel; out vec3 vW; flat out vec4 vC;
     void main() { vec4 w = uModel * vec4(aPos, 1.); vW = w.xyz; vC = aCol; gl_Position = uVP * w; }`,
-    `${COMMON} in vec3 vW; flat in vec4 vC; uniform float uShade; out vec4 o;
-    void main() { o = vec4(fogged(lit(vC.rgb, faceNormal(vW), shade(vW) * uShade), vW), 1.); }`],
+    `${COMMON} in vec3 vW; flat in vec4 vC; uniform float uShade, uTint; out vec4 o;
+    void main() { o = vec4(fogged(lit(vC.rgb * uTint, faceNormal(vW), shade(vW) * uShade), vW), 1.); }`],
   tree: [`in vec3 aPos; in vec4 aCol; in vec4 aI; uniform mat4 uVP; out vec3 vW; flat out vec4 vC;
     void main() { float r = fract(sin(dot(aI.xz, vec2(12.9898, 78.233))) * 43758.5) * 6.283, c = cos(r), s = sin(r);
       vec3 p = aPos * aI.w; p.xz = mat2(c, -s, s, c) * p.xz; vW = aI.xyz + p; vC = aCol; gl_Position = uVP * vec4(vW, 1.); }`,
@@ -115,13 +115,20 @@ const SRC = {
     void main() { vec3 w = (uModel * vec4(aPos, 1.)).xyz; vec2 g = w.xz - uLight.xz * (w.y - uGround) / uLight.y;
       gl_Position = vec4((g - uMap.xy) / uMap.z * 2., 0., 1.); }`,
     `uniform float uDark; out vec4 o; void main() { o = vec4(uDark, 0, 0, 1); }`],
-  puff: [`in vec2 aQ; in vec4 aI; in float aA; uniform mat4 uVP; uniform vec3 uR, uU; out vec2 vQ; out float vA; out vec3 vW;
-    void main() { vW = aI.xyz + (uR * aQ.x + uU * aQ.y) * aI.w; vQ = aQ; vA = aA; gl_Position = uVP * vec4(vW, 1.); }`,
-    `${COMMON} in vec2 vQ; in float vA; in vec3 vW; out vec4 o;
-    void main() { float r = dot(vQ, vQ); if (r > 1.) discard; float a = vA * (1. - r) * (1. - r);
-      vec3 c = mix(vec3(.6, .64, .73), vec3(1., .95, .88), clamp(.55 + vQ.y * .45 + vQ.x * .2, 0., 1.)); o = vec4(fogged(c, vW) * a, a); }`],
+  puff: [`in vec2 aQ; in vec4 aI; in float aA; in float aH; uniform mat4 uVP; uniform vec3 uR, uU; out vec2 vQ; out float vA, vH; out vec3 vW;
+    void main() { vW = aI.xyz + (uR * aQ.x + uU * aQ.y) * aI.w; vQ = aQ; vA = aA; vH = aH; gl_Position = uVP * vec4(vW, 1.); }`,
+    `${COMMON} in vec2 vQ; in float vA, vH; in vec3 vW; out vec4 o;
+    void main() { float r = dot(vQ, vQ); if (r > 1.) discard; float a = vA * (1. - r) * (1. - r), fire = max(vH, 0.);
+      vec3 c = mix(vec3(.6, .64, .73), vec3(1., .95, .88), clamp(.55 + vQ.y * .45 + vQ.x * .2, 0., 1.)) * (1. - max(-vH, 0.) * .78);
+      c = mix(fogged(c, vW), mix(vec3(1., .38, .08), vec3(1., .92, .6), 1. - r), fire);
+      o = vec4(c * a, a * (1. - fire * .5)); }`],
+  tracer: [`in vec2 aQ; in vec4 aI; in vec4 aV; uniform mat4 uVP; uniform vec3 uCam; out float vT, vK;
+    void main() { float w = max(aI.w, length(aI.xyz - uCam) * .0024); vec3 side = normalize(cross(aV.xyz, aI.xyz - uCam)) * w;
+      vT = aQ.y; vK = aV.w; gl_Position = uVP * vec4(aI.xyz - aV.xyz * aQ.y + side * aQ.x, 1.); }`,
+    `in float vT, vK; out vec4 o;
+    void main() { vec3 c = mix(vec3(1., .86, .45), vec3(1., .55, .2), vK); o = vec4(c * (1. - vT) * 1.5, 0.); }`],
 };
-const ATTR = ['aPos', 'aCol', 'aI', 'aQ', 'aA'];
+const ATTR = ['aPos', 'aCol', 'aI', 'aQ', 'aA', 'aH', 'aV'];
 let P = {};   // programs, each with its uniform locations
 function program(vs, fs) {
   const p = gl.createProgram();
@@ -169,7 +176,8 @@ let G = {}, W, models;
 const slots = Array.from({ length: SLOTS }, () => ({ key: null, cx: 0, cz: 0, trees: new Float32Array(400), n: 0 }));
 const slotOf = new Map();
 const scratch = new ArrayBuffer(SLOT_VERTS * 16), sf = new Float32Array(scratch), su = new Uint8Array(scratch), zeros = new Uint8Array(SLOT_VERTS * 16);
-const treeInst = new Float32Array(MAX_TREES * 4), puffInst = new Float32Array(PUFFS * 5), puffs = [];
+const treeInst = new Float32Array(MAX_TREES * 4), puffInst = new Float32Array(PUFFS * 6), puffs = [];
+const SHOTS = 80, shotInst = new Float32Array(SHOTS * 8);
 
 function meshVao(buf, inst, instOffset = 0) {
   const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -201,8 +209,15 @@ function setupGL() {
   G.puffBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, G.puffBuf); gl.bufferData(gl.ARRAY_BUFFER, puffInst.byteLength, gl.DYNAMIC_DRAW);
   G.puffVao = gl.createVertexArray(); gl.bindVertexArray(G.puffVao);
   gl.bindBuffer(gl.ARRAY_BUFFER, G.puffQuad); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 0, 0);
-  gl.bindBuffer(gl.ARRAY_BUFFER, G.puffBuf); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 20, 0); gl.vertexAttribDivisor(2, 1);
-  gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 1, gl.FLOAT, false, 20, 16); gl.vertexAttribDivisor(4, 1);
+  gl.bindBuffer(gl.ARRAY_BUFFER, G.puffBuf); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 24, 0); gl.vertexAttribDivisor(2, 1);
+  gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 1, gl.FLOAT, false, 24, 16); gl.vertexAttribDivisor(4, 1);
+  gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 1, gl.FLOAT, false, 24, 20); gl.vertexAttribDivisor(5, 1);
+  // Tracers and rockets: a streak along their path
+  G.shotBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, G.shotBuf); gl.bufferData(gl.ARRAY_BUFFER, shotInst.byteLength, gl.DYNAMIC_DRAW);
+  G.shotVao = gl.createVertexArray(); gl.bindVertexArray(G.shotVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, G.quad); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, G.shotBuf); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(2, 1);
+  gl.enableVertexAttribArray(6); gl.vertexAttribPointer(6, 4, gl.FLOAT, false, 32, 16); gl.vertexAttribDivisor(6, 1);
   gl.bindVertexArray(null);
   G.sky = gl.createVertexArray();
   // The shadow map: a top-down picture of where shadows fall, read by the ground
@@ -264,6 +279,7 @@ let simT = 0, trainS = 0, flash = 0, homing = false, propA = 0;
 const input = { roll: 0, pitch: 0 };
 
 function startLevel(n) {
+  if (W && W.n !== n) { slotOf.clear(); for (const sl of slots) { sl.key = null; sl.n = 0; } if (G.terrain) { gl.bindBuffer(gl.ARRAY_BUFFER, G.terrain); gl.bufferData(gl.ARRAY_BUFFER, SLOTS * SLOT_VERTS * 16, gl.DYNAMIC_DRAW); } }
   W = makeWorld(n);
   Object.assign(plane, { x: W.railX(-140), z: -140, y: W.railY(-140) + 55, yaw: 0, pitch: 0, bank: 0, speed: 45, armor: 100, hitWait: 0 });
   Object.assign(before, plane);
@@ -273,10 +289,10 @@ function startLevel(n) {
 
 function step(dt) {
   Object.assign(before, plane);
-  simT += dt; trainS += W.L.speed * dt;
-  if (trainS > W.END + 140) trainS = W.START;   // phase 1: the train goes round again
+  simT += dt;
   readControls(dt);
   let tb = input.roll * 60 * D, tp = input.pitch * (input.pitch > 0 ? 25 : 30) * D;
+  if (plane.armor <= 0) { tb = 0; tp = 3 * D; }   // out of armour: the plane flies on, trailing smoke
   const g = W.ground(plane.x, plane.z), agl = plane.y - g;
   if (agl < 12) tp = Math.max(tp, (12 - agl) / 6 * 14 * D);   // soft ground protection
   if (agl > 108) tp = Math.min(tp, (120 - agl) / 12 * 25 * D);
@@ -299,11 +315,13 @@ function step(dt) {
     const t = s.trees, k = i * 4, sc = t[k + 3];
     if (Math.hypot(t[k] - plane.x, t[k + 2] - plane.z) < 1.5 + 2.6 * sc && plane.y < t[k + 1] + 11 * sc) { plane.y = t[k + 1] + 11 * sc + 1; hit(); break; }
   }
+  combat(dt);
 }
 function hit() {   // a tree or the ground: costs armour and bounces the plane up, never an instant crash
   if (plane.hitWait > 0) return;
   plane.armor = Math.max(0, plane.armor - 20); plane.pitch = 20 * D; plane.hitWait = .8; flash = 1;
-  kit.sfx.hit(); navigator.vibrate?.(60);
+  sound.hit(); navigator.vibrate?.(60);
+  if (plane.armor <= 0) end('lose', 'Your plane ran out of armour.');
 }
 
 /* ---------- controls: tilt, drag, keys ---------- */
@@ -348,6 +366,7 @@ function readControls(dt) {
 }
 addEventListener('keydown', e => {
   if (e.code === 'KeyP' || e.code === 'Escape') { if (mode === 'play') pause(); else if (mode === 'paused' && e.code === 'KeyP') resume(); return; }
+  if (mode === 'play' && /^Shift/.test(e.code) && !e.repeat) launch();
   if (mode === 'play' && /^Arrow|^Key[AD]$|^Space$/.test(e.code)) { keys.add(e.code); e.preventDefault(); }
 });
 addEventListener('keyup', e => keys.delete(e.code));
@@ -398,15 +417,265 @@ function carMatrix(o, s) {
   norm(cross(r0, pF, WUP)); cross(pU, r0, pF); pL[0] = -r0[0]; pL[1] = -r0[1]; pL[2] = -r0[2];
   basis(o, pL, pU, pF, W.railX(z), W.railY(z) + .32, z);
 }
-let smokeWait = 0;
-function smoke(dt, s) {
-  smokeWait -= dt;
-  if (smokeWait <= 0 && s < W.END) {
-    smokeWait = .11; carMatrix(TMP, s);
-    const p = puffs.length < PUFFS ? (puffs.push({}), puffs[puffs.length - 1]) : puffs.reduce((a, b) => (a.age > b.age ? a : b));
-    Object.assign(p, { x: TMP[12] + TMP[8] * 4.75, y: TMP[13] + 3.9, z: TMP[14] + TMP[10] * 4.75, age: 0, life: 3.5 + Math.random(), size: .8 });
+/* ---------- combat: guns, rockets, damage, winning and losing ---------- */
+const HP = { loco: 300, brown: 100, red: 100, coal: 120, tanker: 80 };
+const CARM = Array.from({ length: 12 }, M), AIM = V(), touchAim = matchMedia('(pointer: coarse)').matches;
+const game = { t: 0, score: 0, wagons: 0, loco: false, rockets: 8, over: '', why: '', overT: 0, heat: 0, hot: false, gunWait: 0, side: 1, fire: false, stars: 0, best: false, shown: false };
+const shots = Array.from({ length: SHOTS }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, rocket: false, trail: 0 }));
+let trainV = 0, HITT = 0;
+function resetRun() {
+  Object.assign(game, { t: 0, score: 0, wagons: 0, loco: false, rockets: 8, over: '', why: '', overT: 0, heat: 0, hot: false, gunWait: 0, fire: false, stars: 0, best: false, shown: false });
+  for (const q of shots) q.on = false;
+  puffs.length = 0; trainS = W.START; trainV = W.L.speed; trainLayout();
+  for (const c of CARS) { c.hp = HP[c.m]; c.dead = false; c.fireT = 0; c.smokeT = 0; }
+}
+const hidden = i => trainS - CARS[i].at > W.END + 25;
+function combat(dt) {
+  game.t += dt;
+  trainV = game.loco ? Math.max(0, trainV - 3 * dt) : W.L.speed;   // a dead engine brakes to a stop; the clock keeps running
+  trainS += trainV * dt;
+  for (let i = 0; i < CARS.length; i++) carMatrix(CARM[i], trainS - CARS[i].at);
+  // Cannons: 10 rounds a second from alternate wings. Hot after 4 s of steady fire, cool again in 2 s
+  const firing = !game.over && (game.fire || keys.has('Space'));
+  if (game.hot) { game.heat -= dt / 2; if (game.heat <= 0) { game.heat = 0; game.hot = false; } }
+  else if (firing) {
+    game.heat += dt / 4; game.gunWait -= dt;
+    if (game.gunWait <= 0) { game.gunWait += .1; shoot(false); }
+    if (game.heat >= 1) { game.heat = 1; game.hot = true; }
+  } else { game.heat = Math.max(0, game.heat - dt / 2); game.gunWait = 0; }
+  for (const q of shots) if (q.on) fly(q, dt);
+  if (game.over) game.overT += dt;
+  else if (W.L.time - game.t <= 0 || trainS >= W.END) end('lose', game.loco ? 'Out of time: not enough wagons stopped.' : 'The train reached the tunnel.');
+}
+function launch() {
+  if (mode !== 'play' || game.over || game.rockets <= 0) return;
+  game.rockets--; shoot(true);
+}
+function shoot(rocket) {
+  const q = shots.find(x => !x.on); if (!q) return;
+  planeBasis(plane); game.side = -game.side;
+  const sx = game.side * (rocket ? 4.2 : 2.9), dn = rocket ? -.75 : -.44, fw = rocket ? .5 : 2.6;
+  q.x = plane.x + pL[0] * sx + pU[0] * dn + pF[0] * fw; q.y = plane.y + pL[1] * sx + pU[1] * dn + pF[1] * fw; q.z = plane.z + pL[2] * sx + pU[2] * dn + pF[2] * fw;
+  if (rocket) { AIM[0] = pF[0]; AIM[1] = pF[1]; AIM[2] = pF[2]; }
+  else {   // both wings' rounds meet 200 m ahead of the nose, where the crosshair is
+    AIM[0] = plane.x + pF[0] * 200 - q.x; AIM[1] = plane.y + pF[1] * 200 - q.y; AIM[2] = plane.z + pF[2] * 200 - q.z; norm(AIM);
+    if (touchAim) assist(q.x, q.y, q.z);
   }
-  for (const p of puffs) { p.age += dt; p.y += dt * (2.2 - p.age * .3); p.x += dt * 1.2; p.size += dt * 1.6; }
+  const v = rocket ? 140 : 300;
+  q.vx = AIM[0] * v; q.vy = AIM[1] * v; q.vz = AIM[2] * v; q.life = rocket ? 4 : 1.6; q.rocket = rocket; q.trail = 0; q.on = true;
+  if (rocket) sound.rocket(); else { sound.cannon(); puff(q.x + AIM[0] * 1.5, q.y + AIM[1] * 1.5, q.z + AIM[2] * 1.5, .35, .08, 1, 0, 2, .9); }
+}
+// Touch only: bend a round up to 2.5° toward a wagon close to the crosshair, leading the moving train
+function assist(ox, oy, oz) {
+  let best = 6 * D, bx = 0, by = 0, bz = 0, found = false;
+  for (let i = 0; i < CARS.length; i++) {
+    if (CARS[i].dead || hidden(i)) continue;
+    const m = CARM[i], t = Math.hypot(m[12] - ox, m[14] - oz) / 300;
+    let x = m[12] + m[4] * 2 + m[8] * trainV * t - ox, y = m[13] + m[5] * 2 + m[9] * trainV * t - oy, z = m[14] + m[6] * 2 + m[10] * trainV * t - oz;
+    const l = Math.hypot(x, y, z); x /= l; y /= l; z /= l;
+    const a = Math.acos(clamp(x * AIM[0] + y * AIM[1] + z * AIM[2], -1, 1));
+    if (a < best) { best = a; bx = x; by = y; bz = z; found = true; }
+  }
+  if (!found) return;
+  const k = best < 2.5 * D ? 1 : 2.5 * D / best;
+  AIM[0] += (bx - AIM[0]) * k; AIM[1] += (by - AIM[1]) * k; AIM[2] += (bz - AIM[2]) * k; norm(AIM);
+}
+const LOCAL = new Float32Array(6);
+function toLocal(m, x, y, z, o) { const dx = x - m[12], dy = y - m[13], dz = z - m[14]; LOCAL[o] = dx * m[0] + dy * m[1] + dz * m[2]; LOCAL[o + 1] = dx * m[4] + dy * m[5] + dz * m[6]; LOCAL[o + 2] = dx * m[8] + dy * m[9] + dz * m[10]; }
+const halfLen = i => (i === 0 ? 6 : 4.7);
+function hitCar(ax, ay, az, bx, by, bz) {   // the first wagon a path crosses, as a box in the wagon's own frame
+  let hit = -1; HITT = 2;
+  for (let i = 0; i < CARS.length; i++) {
+    if (hidden(i)) continue;
+    const m = CARM[i]; if (Math.hypot(m[12] - ax, m[14] - az) > 30) continue;
+    toLocal(m, ax, ay, az, 0); toLocal(m, bx, by, bz, 3);
+    const lo = [-1.5, .3, -halfLen(i)], hi = [1.5, 4.1, halfLen(i)];
+    let t0 = 0, t1 = 1, ok = true;
+    for (let k = 0; k < 3 && ok; k++) {
+      const a = LOCAL[k], d = LOCAL[k + 3] - a;
+      if (Math.abs(d) < 1e-6) { if (a < lo[k] || a > hi[k]) ok = false; continue; }
+      let ta = (lo[k] - a) / d, tb = (hi[k] - a) / d; if (ta > tb) { const t = ta; ta = tb; tb = t; }
+      t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) ok = false;
+    }
+    if (ok && t0 < HITT) { HITT = t0; hit = i; }
+  }
+  return hit;
+}
+function boxDist(i, x, y, z) {
+  toLocal(CARM[i], x, y, z, 0);
+  const dx = Math.max(Math.abs(LOCAL[0]) - 1.5, 0), dy = Math.max(LOCAL[1] - 4.1, .3 - LOCAL[1], 0), dz = Math.max(Math.abs(LOCAL[2]) - halfLen(i), 0);
+  return Math.hypot(dx, dy, dz);
+}
+function fly(q, dt) {
+  if (q.rocket) { q.vy -= 4 * dt; if ((q.trail -= dt) <= 0) { q.trail = .035; puff(q.x, q.y, q.z, .6, 1.3, 0, .3, 1.4, .45); } }
+  const ax = q.x, ay = q.y, az = q.z;
+  q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.life -= dt;
+  const i = hitCar(ax, ay, az, q.x, q.y, q.z);
+  if (i >= 0) return impact(q, ax + (q.x - ax) * HITT, ay + (q.y - ay) * HITT, az + (q.z - az) * HITT, i);
+  const g = W.ground(q.x, q.z);
+  if (q.y < g) return impact(q, q.x, g, q.z, -1);
+  if (q.life <= 0) q.on = false;
+}
+function impact(q, x, y, z, car) {
+  q.on = false;
+  if (q.rocket) {   // 80 damage to everything within 5 m
+    boom(x, y, z, 1); sound.boom(false);
+    for (let i = 0; i < CARS.length; i++) if (!hidden(i) && boxDist(i, x, y, z) < 5) damage(i, 80);
+  } else if (car >= 0) { puff(x, y, z, .7, .3, 1, .5, 3, .9); damage(car, 8); }
+  else puff(x, y + .4, z, 1, .9, 0, .8, 2.4, .55);   // snow kicked up
+}
+function damage(i, n) {
+  const c = CARS[i]; if (c.dead) return;
+  c.hp -= n; if (c.hp > 0) return;
+  c.dead = true; c.hp = 0;
+  const m = CARM[i]; boom(m[12] + m[4] * 2, m[13] + m[5] * 2, m[14] + m[6] * 2, 2); sound.boom(true); navigator.vibrate?.(90);
+  if (i === 0) { game.loco = true; game.score += 500; sound.whistle(true); } else { game.wagons++; game.score += 200; }
+  if (c.m === 'tanker') { if (i > 0) damage(i - 1, 80); if (i + 1 < CARS.length) damage(i + 1, 80); }   // tankers take their neighbours with them
+  if (!game.over && game.loco && game.wagons >= W.L.need) end('win', 'Train stopped!');
+}
+function end(kind, why) {
+  if (game.over) return;
+  game.over = kind; game.why = why; game.overT = 0; game.fire = false;
+  if (kind !== 'win') return;
+  const left = Math.max(0, W.L.time - game.t);
+  game.score += Math.floor(left) * 10 + plane.armor * 5;
+  game.stars = 1 + (left >= W.L.time / 2) + (plane.armor >= 75);
+  const b = settings.best[W.n + 1] || { score: 0, stars: 0 };
+  game.best = game.score > b.score;
+  settings.best[W.n + 1] = { score: Math.max(b.score, game.score), stars: Math.max(b.stars, game.stars) }; save();
+}
+function showOver() {
+  if (game.shown) return;
+  game.shown = true; mode = 'over'; kit.keepAwake(false); kit.letGo();
+  const win = game.over === 'win';
+  $('overTitle').textContent = win ? 'Train stopped!' : 'The train got away';
+  $('overText').textContent = win ? `${'★'.repeat(game.stars)}${'☆'.repeat(3 - game.stars)}  ${game.stars === 3 ? 'A perfect run.' : game.stars === 2 ? 'Nearly perfect.' : 'Stopped it.'}` : game.why;
+  $('overScore').innerHTML = win ? `${game.score}<small>${game.best ? 'New best score' : `Best: ${settings.best[W.n + 1].score}`}</small>` : '';
+  $('over').hidden = false; $('again').focus();
+}
+
+/* ---------- smoke, fire and steam ---------- */
+function puff(x, y, z, size, life, heat, vy, grow, alpha = .5) {
+  let p;
+  if (puffs.length < PUFFS) { p = {}; puffs.push(p); }
+  else { p = puffs[0]; for (const q of puffs) if (q.age / q.life > p.age / p.life) p = q; }
+  p.x = x; p.y = y; p.z = z; p.size = size; p.life = life; p.heat = heat; p.vy = vy; p.grow = grow; p.alpha = alpha; p.age = 0;
+}
+function boom(x, y, z, k) {
+  for (let i = 0; i < 4 + k * 3; i++) puff(x + (Math.random() - .5) * 3 * k, y + Math.random() * 2 * k, z + (Math.random() - .5) * 3 * k, (1.5 + Math.random()) * k, .7 + Math.random() * .4, 1, 2.5, 5 * k, .9);
+  for (let i = 0; i < 2 + k * 2; i++) puff(x + (Math.random() - .5) * 4 * k, y + 1, z + (Math.random() - .5) * 4 * k, 2 * k, 3 + Math.random(), -.8, 2.5, 2.5 * k, .6);
+}
+let smokeWait = 0, steamWait = 0, trailWait = 0;
+function effects(dt) {
+  const m = CARM[0];
+  if (!CARS[0].dead && !hidden(0)) {
+    if ((smokeWait -= dt) <= 0) { smokeWait = .11; puff(m[12] + m[8] * 4.75, m[13] + 3.9, m[14] + m[10] * 4.75, .8, 3.5 + Math.random(), 0, 2.2, 1.6); }
+    if (CARS[0].hp < HP.loco / 2 && (steamWait -= dt) <= 0) {   // a hurt engine vents steam
+      steamWait = .12; const s = Math.random() < .5 ? 1.3 : -1.3;
+      puff(m[12] + m[0] * s + m[8] * 2, m[13] + 1.4, m[14] + m[2] * s + m[10] * 2, .7, 1.2, 0, 1.5, 2.5, .7);
+    }
+  }
+  for (let i = 0; i < CARS.length; i++) {   // wrecks burn and smoke, still coupled
+    const c = CARS[i]; if (!c.dead || hidden(i)) continue; const w = CARM[i];
+    if ((c.fireT -= dt) <= 0) { c.fireT = .28; puff(w[12] + (Math.random() - .5) * 2, w[13] + 3, w[14] + (Math.random() - .5) * 5, 1.4, .8, 1, 2, 2, .8); }
+    if ((c.smokeT -= dt) <= 0) { c.smokeT = .4; puff(w[12], w[13] + 4, w[14], 2, 4, -.7, 3, 2, .55); }
+  }
+  if (plane.armor < 40 && (trailWait -= dt) <= 0) { trailWait = .07; planeBasis(plane); puff(plane.x - pF[0] * 2, plane.y + .3, plane.z - pF[2] * 2, .8, 2.5, plane.armor <= 0 ? -.9 : -.4, .4, 1.8, .55); }
+  for (const p of puffs) { p.age += dt; p.y += dt * p.vy * (1 - p.age / p.life); p.x += dt * 1.2; p.size += dt * p.grow * (1 - p.age / p.life * .6); }
+}
+
+/* ---------- sound: all synthesized ---------- */
+const sound = (() => {
+  let ac, master, eng, engGain, noise;
+  const muted = () => { try { return localStorage.getItem('bodya.muted') === '1'; } catch { return false; } };
+  function start() {
+    try {
+      if (!ac) {
+        ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.connect(ac.destination);
+        noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380;
+        engGain = ac.createGain(); engGain.gain.value = 0; lp.connect(engGain).connect(master);
+        eng = [0, 1].map(i => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 70 + i * 1.7; o.connect(lp); o.start(); return o; });
+      }
+      ac.resume(); mute();
+    } catch {}
+  }
+  function mute() { if (master) master.gain.value = muted() ? 0 : 1; }
+  let lastF = 0;
+  function engine(on, speed) {
+    if (!ac) return; const t = ac.currentTime, f = on ? 34 + speed * .95 : 0;
+    if (Math.abs(f - lastF) < .5) return; lastF = f;
+    engGain.gain.setTargetAtTime(on ? .045 : 0, t, .15);
+    if (on) for (let i = 0; i < 2; i++) eng[i].frequency.setTargetAtTime(f + i * 1.7, t, .25);
+  }
+  function burst(dur, f0, f1, type, vol) {
+    if (!ac || muted()) return;
+    const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noise; s.loop = true; f.type = type; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    s.connect(f).connect(g).connect(master); s.start(t, Math.random() * .5); s.stop(t + dur);
+  }
+  function tone(type, f0, f1, dur, vol, when = 0) {
+    if (!ac || muted()) return;
+    const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(vol, t + .04); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g).connect(master); o.start(t); o.stop(t + dur);
+  }
+  return {
+    start, mute, engine,
+    cannon() { burst(.07, 1600, 500, 'bandpass', .28); tone('square', 150, 60, .06, .05); },
+    rocket() { burst(.8, 2600, 380, 'bandpass', .3); },
+    boom(big) { burst(big ? 1.6 : .7, 1000, 60, 'lowpass', big ? 1 : .55); },
+    hit() { burst(.3, 700, 90, 'lowpass', .6); },
+    whistle(sad) { if (sad) tone('sine', 620, 380, 1.2, .1); else { tone('sine', 523, 523, .9, .09); tone('sine', 659, 659, .9, .08); } },
+  };
+})();
+
+/* ---------- HUD ---------- */
+const shown = {};
+const setText = (id, t) => { if (shown[id] !== t) { shown[id] = t; $(id).textContent = t; } };
+const PT = { x: 0, y: 0, on: false };
+function project(x, y, z) {
+  const w = VP[3] * x + VP[7] * y + VP[11] * z + VP[15];
+  PT.x = ((VP[0] * x + VP[4] * y + VP[8] * z + VP[12]) / w * .5 + .5) * innerWidth;
+  PT.y = (.5 - (VP[1] * x + VP[5] * y + VP[9] * z + VP[13]) / w * .5) * innerHeight;
+  PT.on = w > 0; return PT;
+}
+function hud() {
+  const left = Math.max(0, Math.ceil(W.L.time - game.t));
+  setText('clock', `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
+  setText('scoreN', String(game.score));
+  setText('rocketN', String(game.rockets));
+  setText('rocketN2', String(game.rockets));
+  setText('wagonN', `${game.wagons}/${W.L.need}`);
+  setText('locoN', game.loco ? 'stopped' : 'running');
+  setText('armorN', String(plane.armor));
+  if (shown.armor !== plane.armor) { shown.armor = plane.armor; $('armorBar').style.width = plane.armor + '%'; }
+  const heat = Math.round(game.heat * 50) / 50;
+  if (shown.heat !== heat) { shown.heat = heat; fireBtn.style.setProperty('--heat', heat); }
+  fireBtn.classList.toggle('hot', game.hot);
+  $('tut').hidden = !(mode === 'play' && W.n === 0 && control === 'tilt' && tilt.cal <= 0 && game.t < 10);
+}
+// Crosshair where the rounds meet, a lead marker on early levels, and an arrow to the train when it is off screen
+function overlay(s, ts) {
+  if (mode !== 'play' && mode !== 'paused') return;
+  planeBasis(s);
+  const c = project(s.x + pF[0] * 200, s.y + pF[1] * 200, s.z + pF[2] * 200);
+  $('cross').style.transform = `translate(${c.x}px,${c.y}px)`;
+  carMatrix(TMP, ts);
+  const lx = TMP[12] + TMP[4] * 2, ly = TMP[13] + TMP[5] * 2, lz = TMP[14] + TMP[6] * 2, d = Math.hypot(lx - s.x, ly - s.y, lz - s.z), t = d / 300;
+  let p = project(lx + TMP[8] * trainV * t, ly + TMP[9] * trainV * t, lz + TMP[10] * trainV * t);
+  const lead = W.n < 2 && !game.loco && p.on && d < 600 && p.x > 0 && p.x < innerWidth && p.y > 0 && p.y < innerHeight;
+  $('lead').hidden = !lead; if (lead) $('lead').style.transform = `translate(${p.x}px,${p.y}px)`;
+  p = project(lx, ly, lz);
+  const off = !p.on || p.x < 30 || p.x > innerWidth - 30 || p.y < 30 || p.y > innerHeight - 30;
+  $('toTrain').hidden = !off;
+  if (off) {
+    let dx = p.x - innerWidth / 2, dy = p.y - innerHeight / 2; if (!p.on) { dx = -dx; dy = -dy; }
+    const k = Math.min((innerWidth / 2 - 50) / Math.abs(dx || 1), (innerHeight / 2 - 60) / Math.abs(dy || 1));
+    $('toTrain').style.transform = `translate(${innerWidth / 2 + dx * k}px,${innerHeight / 2 + dy * k}px) rotate(${Math.atan2(dy, dx)}rad)`;
+  }
 }
 
 /* ---------- drawing ---------- */
@@ -447,7 +716,7 @@ function pickTrees() {
 function render(alpha, dt) {
   const s = { x: before.x + (plane.x - before.x) * alpha, y: before.y + (plane.y - before.y) * alpha, z: before.z + (plane.z - before.z) * alpha,
     yaw: before.yaw + wrap(plane.yaw - before.yaw) * alpha, pitch: before.pitch + (plane.pitch - before.pitch) * alpha, bank: before.bank + (plane.bank - before.bank) * alpha };
-  const ts = trainS - (1 - alpha) * W.L.speed / 60;
+  const ts = trainS - (1 - alpha) * trainV / 60;
   updateChunks(s.x, s.z, mode === 'play' ? 2 : 400);
   placeCamera(s, dt);
   tris = 0; calls = 0;
@@ -480,26 +749,42 @@ function render(alpha, dt) {
   u = useCommon(P.sky); gl.uniform3fv(u.uF, cam.F); gl.uniform3fv(u.uR, cam.R); gl.uniform3fv(u.uU, cam.U); gl.uniform2f(u.uTan, tanX, tanY);
   gl.bindVertexArray(G.sky); gl.drawArrays(gl.TRIANGLES, 0, 3); calls++;
   gl.enable(gl.DEPTH_TEST);
-  u = useCommon(P.world); gl.uniform1f(u.uShade, 1);
+  u = useCommon(P.world); gl.uniform1f(u.uShade, 1); gl.uniform1f(u.uTint, 1);
   gl.uniformMatrix4fv(u.uModel, false, IDENT); gl.bindVertexArray(G.terrainVao); gl.drawArrays(gl.TRIANGLES, 0, SLOTS * SLOT_VERTS); tris += slotOf.size * SLOT_VERTS / 3; calls++;
   draw(models.line, IDENT, u);
   gl.uniform1f(u.uShade, 0);
-  for (const c of CARS) { const cs = ts - c.at; if (cs > W.END + 25) continue; carMatrix(TMP, cs); draw(models[c.m], TMP, u); }
+  for (const c of CARS) { const cs = ts - c.at; if (cs > W.END + 25) continue; carMatrix(TMP, cs); gl.uniform1f(u.uTint, c.dead ? .3 : 1); draw(models[c.m], TMP, u); }
+  gl.uniform1f(u.uTint, 1);
   u = useCommon(P.tree);
   if (nearN) { gl.bindVertexArray(G.nearVao); gl.bindBuffer(gl.ARRAY_BUFFER, G.treeBuf); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 16, 0); gl.drawArraysInstanced(gl.TRIANGLES, 0, G.nearModel.count, nearN); tris += nearN * G.nearModel.count / 3; calls++; }
   if (farN) { gl.bindVertexArray(G.farVao); gl.bindBuffer(gl.ARRAY_BUFFER, G.treeBuf); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 16, G.farStart * 16); gl.drawArraysInstanced(gl.TRIANGLES, 0, G.farModel.count, farN); tris += farN * G.farModel.count / 3; calls++; }
   u = useCommon(P.plane); gl.uniform1f(u.uWinter, 0); draw(models.plane, MODEL, u);
   propA += dt * 47; const c = Math.cos(propA), n = Math.sin(propA);
   TMP.set(IDENT); TMP[0] = c; TMP[1] = n; TMP[4] = -n; TMP[5] = c; TMP[13] = .02; TMP[14] = 5.36; mul(PROPM, MODEL, TMP); draw(models.prop, PROPM, u);
-  // 3. Smoke, see-through, last
+  // 3. Smoke, fire and tracers, see-through, last
   let k = 0;
-  for (const p of puffs) { if (p.age > p.life) continue; const o = k * 5; puffInst[o] = p.x; puffInst[o + 1] = p.y; puffInst[o + 2] = p.z; puffInst[o + 3] = p.size; puffInst[o + 4] = .5 * Math.min(1, p.age * 4) * (1 - p.age / p.life); k++; }
-  if (k) {
-    gl.bindBuffer(gl.ARRAY_BUFFER, G.puffBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, puffInst, 0, k * 5);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-    u = useCommon(P.puff); gl.uniform3fv(u.uR, cam.R); gl.uniform3fv(u.uU, cam.U); gl.bindVertexArray(G.puffVao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, k); calls++;
-    gl.depthMask(true); gl.disable(gl.BLEND);
+  for (const p of puffs) {
+    if (p.age > p.life) continue; const o = k * 6, f = p.age / p.life;
+    puffInst[o] = p.x; puffInst[o + 1] = p.y; puffInst[o + 2] = p.z; puffInst[o + 3] = p.size; puffInst[o + 4] = p.alpha * Math.min(1, p.age * 6) * (1 - f);
+    puffInst[o + 5] = p.heat > 0 ? Math.max(0, p.heat * (1 - f * 2.2)) : p.heat; k++;
   }
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  if (k) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, G.puffBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, puffInst, 0, k * 6);
+    u = useCommon(P.puff); gl.uniform3fv(u.uR, cam.R); gl.uniform3fv(u.uU, cam.U); gl.bindVertexArray(G.puffVao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, k); calls++;
+  }
+  k = 0;
+  for (const q of shots) {
+    if (!q.on) continue; const o = k * 8, sp = Math.hypot(q.vx, q.vy, q.vz), len = q.rocket ? 3 : 16;
+    shotInst[o] = q.x; shotInst[o + 1] = q.y; shotInst[o + 2] = q.z; shotInst[o + 3] = q.rocket ? .3 : .1;
+    shotInst[o + 4] = q.vx / sp * len; shotInst[o + 5] = q.vy / sp * len; shotInst[o + 6] = q.vz / sp * len; shotInst[o + 7] = q.rocket ? 1 : 0; k++;
+  }
+  if (k) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, G.shotBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, shotInst, 0, k * 8);
+    u = useCommon(P.tracer); gl.bindVertexArray(G.shotVao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, k); calls++;
+  }
+  gl.depthMask(true); gl.disable(gl.BLEND);
+  overlay(s, ts);
   gl.bindVertexArray(null);
 }
 
@@ -520,8 +805,11 @@ function frame(now) {
   if (mode === 'play') {
     acc += dt;
     while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; }
-    smoke(dt, trainS);
+    effects(dt);
+    if (game.over && game.overT > 2.5) showOver();
   }
+  sound.engine(mode === 'play', plane.speed);
+  hud();
   render(mode === 'play' ? acc * 60 : 1, mode === 'play' ? dt : 0);
   flash = Math.max(0, flash - dt * 2.5); $('hurt').style.opacity = flash * .5;
   const r = W.toRail(plane.x, plane.z), away = r.d > 450;
@@ -539,7 +827,8 @@ function frame(now) {
 }
 
 function begin() {
-  kit.unlock(); askTilt();   // askTilt first thing in the tap, for iOS
+  askTilt(); sound.start();   // askTilt first thing in the tap, for iOS
+  resetRun(); sound.whistle(false);
   $('start').hidden = true; document.body.classList.add('playing');
   if (control !== 'tilt') control = matchMedia('(pointer: coarse)').matches ? 'drag' : 'keys';
   if (control === 'drag') $('recenter').hidden = true;
@@ -548,13 +837,23 @@ function begin() {
 function pause() {
   if (mode !== 'play') return;
   mode = 'paused'; keys.clear(); kit.letGo(); kit.keepAwake(false);
-  $('paused').hidden = false; $('paused').focus();
+  $('paused').hidden = false; $('paused').focus(); game.fire = false;
 }
 function resume() {
   $('paused').hidden = true; mode = 'play'; last = 0; acc = 0; kit.keepAwake(true);
   if (control === 'tilt') recenter();
 }
 $('go').onclick = begin;
+$('again').onclick = () => {
+  $('over').hidden = true; startLevel(W.n); resetRun(); mode = 'play'; last = 0; acc = 0; kit.keepAwake(true);
+  if (control === 'tilt') recenter();
+  sound.start(); sound.whistle(false);
+};
+const fireBtn = $('fire');
+fireBtn.addEventListener('pointerdown', e => { e.preventDefault(); fireBtn.setPointerCapture(e.pointerId); game.fire = true; });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) fireBtn.addEventListener(ev, () => { game.fire = false; });
+$('rocket').addEventListener('pointerdown', e => { e.preventDefault(); launch(); });
+for (const b of document.querySelectorAll('.mute')) b.addEventListener('click', () => sound.mute());
 $('pauseBtn').onclick = pause;
 $('resume').onclick = resume;
 $('recenter').onclick = () => { recenter(); resume(); };
@@ -568,7 +867,7 @@ cv.addEventListener('webglcontextlost', e => { e.preventDefault(); });
 cv.addEventListener('webglcontextrestored', () => { setupGL(); });
 
 startLevel(clamp((+params.get('level') || 1) - 1, 0, SNOW.LEVELS.length - 1));
-setupGL(); trainLayout(); resize();
+setupGL(); resetRun(); resize();
 raf = requestAnimationFrame(frame);
-window.SNOWLINE = { plane, get W() { return W; }, input, tilt, stats: () => ({ fps, tris: Math.round(tris), calls, trees: nearN + farN }) };
+window.SNOWLINE = { plane, game, CARS, damage, hitCar, CARM, get W() { return W; }, input, tilt, stats: () => ({ fps, tris: Math.round(tris), calls, trees: nearN + farN }) };
 })();

@@ -16,6 +16,7 @@
   .stage { position: fixed; inset: 0; width: auto; height: auto; min-height: 0; aspect-ratio: auto; touch-action: none;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #game { border-radius: 0; }
+  .playing .stage { inset: 0; width: auto; height: auto; margin: 0; }   /* the arcade's phone layout narrows the stage; this game fills the screen */
   .sheet { width: min(440px, calc(100% - 32px)); }
   #pauseBtn { top: env(safe-area-inset-top); right: env(safe-area-inset-right); width: 56px; height: 56px; }
   #pauseBtn svg { width: 26px; top: 14px; right: 16px; filter: drop-shadow(0 1px 2px #0009); }
@@ -32,6 +33,30 @@
   .opts input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--red); }
   .opts input[type=range] { flex: 1; accent-color: var(--red); min-height: 32px; }
   #recenter { margin-top: 8px; }
+  #hud { position: absolute; inset: 0; pointer-events: none; color: #fff; text-shadow: 0 1px 3px #000b; font-weight: 700; display: none; }
+  .playing #hud { display: block; }
+  .stat { position: absolute; top: calc(10px + env(safe-area-inset-top)); display: flex; gap: 14px; align-items: center; font-size: 15px; }
+  #statL { left: calc(12px + env(safe-area-inset-left)); } #statR { right: calc(64px + env(safe-area-inset-right)); }
+  #clock { position: absolute; top: calc(6px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); font-size: 26px; font-variant-numeric: tabular-nums; }
+  .stat b { font-variant-numeric: tabular-nums; } .stat small { font-weight: 400; opacity: .85; margin-right: 4px; }
+  #armor { display: inline-block; width: 90px; height: 10px; border: 2px solid #fff; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 3px #0008; }
+  #armorBar { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #c4161c, #f2c078 40%, #8fd18a); }
+  #cross, #lead, #toTrain { position: absolute; left: 0; top: 0; }
+  #cross::before, #cross::after { content: ""; position: absolute; background: #fff; box-shadow: 0 0 2px #000; }
+  #cross::before { width: 26px; height: 2px; left: -13px; top: -1px; } #cross::after { width: 2px; height: 26px; left: -1px; top: -13px; }
+  #cross i { position: absolute; width: 34px; height: 34px; left: -17px; top: -17px; border: 2px solid #fffc; border-radius: 50%; }
+  #lead i { position: absolute; width: 14px; height: 14px; left: -7px; top: -7px; border: 2px solid #f2c078; transform: rotate(45deg); }
+  #toTrain i { position: absolute; left: -14px; top: -12px; border: 12px solid transparent; border-left: 22px solid #f2c078; filter: drop-shadow(0 1px 2px #000a); }
+  .pad { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom)); width: 104px; height: 104px; border-radius: 50%; border: 3px solid #fffc;
+    background: #1d2a2466; color: #fff; font-weight: 700; font-size: 16px; pointer-events: auto; touch-action: none; display: none; -webkit-user-select: none; user-select: none; }
+  @media (pointer: coarse) { .pad { display: block; } }
+  #fire { right: calc(22px + env(safe-area-inset-right)); width: 120px; height: 120px; --heat: 0;
+    background: radial-gradient(#1d2a2466 62%, transparent 63%), conic-gradient(#f2c078 calc(var(--heat) * 360deg), #ffffff30 0); }
+  #fire.hot { background: radial-gradient(#c4161c88 62%, transparent 63%), conic-gradient(#c4161c calc(var(--heat) * 360deg), #ffffff30 0); }
+  #rocket { left: calc(22px + env(safe-area-inset-left)); } #rocket b { display: block; font-size: 22px; }
+  #tut { position: absolute; left: 50%; top: 58%; width: 70px; margin-left: -35px; animation: rock 2.4s ease-in-out infinite; filter: drop-shadow(0 2px 4px #0009); }
+  @keyframes rock { 0%, 100% { transform: rotate(-22deg); } 50% { transform: rotate(22deg); } }
+  @media (prefers-reduced-motion: reduce) { #tut { animation: none; } }
 </style>
 </head>
 <body>
@@ -50,14 +75,23 @@
     <pre id="debug" hidden></pre>
     <button id="pauseBtn" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
     <div id="stick" hidden><i></i></div>
+    <div id="hud">
+      <div class="stat" id="statL"><span id="armor" role="img" aria-label="Armour"><span id="armorBar"></span></span><span><small>Armour</small><b id="armorN"></b></span><span class="mouse"><small>Rockets</small><b id="rocketN2"></b></span></div>
+      <div id="clock" aria-label="Time left"></div>
+      <div class="stat" id="statR"><span><small>Wagons</small><b id="wagonN"></b></span><span><small>Engine</small><b id="locoN"></b></span><span><small>Score</small><b id="scoreN"></b></span></div>
+      <div id="cross"><i></i></div><div id="lead" hidden><i></i></div><div id="toTrain" hidden><i></i></div>
+      <svg id="tut" hidden viewBox="0 0 60 100" aria-hidden="true"><rect x="4" y="4" width="52" height="92" rx="9" fill="#1d2a24" stroke="#fff" stroke-width="4"/><circle cx="30" cy="84" r="4" fill="#fff"/></svg>
+      <button class="pad" id="rocket" type="button" aria-label="Launch a rocket"><b id="rocketN"></b>ROCKET</button>
+      <button class="pad" id="fire" type="button" aria-label="Hold to fire the cannons">FIRE</button>
+    </div>
 
     <section class="sheet" id="start">
       <h2>Snowline</h2>
       <p>A train is running for the tunnel at the end of the line. Fly low over the forest and catch it.</p>
-      <p class="flow">Phase 1 test flight: the train can’t be hit yet. Get a feel for the flying.</p>
+      <p class="flow"><b>Level 1, First Snow.</b> Stop the engine and 3 of its 6 wagons before the train reaches the tunnel.</p>
       <button class="go" id="go" type="button">Start</button>
-      <p class="keys touch">Tilt the phone to fly: turn it like a steering wheel to bank, tip the top edge away from you to climb, toward you to dive. Landscape is best.</p>
-      <p class="keys mouse">Arrow keys or A and D to bank, Up to dive and Down to climb, like a flight stick. P or Esc to pause.</p>
+      <p class="keys touch">Tilt the phone to fly: turn it like a steering wheel to bank, tip the top edge away from you to climb, toward you to dive. Hold FIRE with your right thumb for the cannons, tap ROCKET with your left. Landscape is best.</p>
+      <p class="keys mouse">Arrow keys or A and D to bank, Up to dive and Down to climb, like a flight stick. Space fires the cannons, Shift launches a rocket. P or Esc to pause.</p>
     </section>
 
     <section class="sheet" id="paused" tabindex="-1" hidden>
@@ -68,6 +102,14 @@
         <label><input type="checkbox" id="invert"> Invert pitch</label>
         <label>Sensitivity <input type="range" id="sens" min="0.5" max="2" step="0.1"> <output id="sensOut"></output></label>
       </div>
+      <div class="row"><button class="mute plain" type="button">Sound on</button><a class="plain" href="/">Back to the arcade</a></div>
+    </section>
+
+    <section class="sheet" id="over" tabindex="-1" hidden>
+      <h2 id="overTitle"></h2>
+      <p id="overText"></p>
+      <p class="score" id="overScore"></p>
+      <button class="go" id="again" type="button">Fly again</button>
       <div class="row"><a class="plain" href="/">Back to the arcade</a></div>
     </section>
 
