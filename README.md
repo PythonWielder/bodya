@@ -2,19 +2,37 @@
 
 # 🪿 bodya.com
 
-**A small arcade of silly browser games, running on a real river and zero servers.**
+**Three small browser games that show what you can build by prompting an AI agent, and host for almost nothing.**
 
 [![Check and deploy](https://github.com/PythonWielder/bodya/actions/workflows/deploy.yml/badge.svg)](https://github.com/PythonWielder/bodya/actions/workflows/deploy.yml)
 
 ### [▶ Play it at bodya.com](https://www.bodya.com)
 
-| [![Snowline: a low-poly plane chasing a train at sunset](site/snowline/cover.webp)](https://www.bodya.com/snowline/) | [![Honk River: a red kayak heading for Canada geese](site/honk-river/cover.png)](https://www.bodya.com/honk-river/) | [![Honk Pong: a goose flying between two paddles](site/honk-pong/cover.png)](https://www.bodya.com/honk-pong/) |
+| [![Honk Express: a low-poly plane chasing a train at sunset](site/snowline/cover.webp)](https://www.bodya.com/snowline/) | [![Honk River: a red kayak heading for Canada geese](site/honk-river/cover.png)](https://www.bodya.com/honk-river/) | [![Honk Pong: a goose flying between two paddles](site/honk-pong/cover.png)](https://www.bodya.com/honk-pong/) |
 |:---:|:---:|:---:|
-| **Snowline**<br>Tilt the phone to fly, stop the train before the tunnel | **Honk River**<br>Paddle 18 real miles through Fort Wayne at today's water flow | **Honk Pong**<br>Ping-pong, but the ball is a goose |
+| **Honk Express**<br>Tilt the phone to fly, stop the train before the tunnel | **Honk River**<br>Paddle 18 real miles through Fort Wayne at today's water flow | **Honk Pong**<br>Ping-pong, but the ball is a goose |
 
 </div>
 
+This project shows how far a person with an idea, an AI agent and a few cloud basics can get. Dan Sharlay did the prompting, and [Claude Code](https://claude.com/claude-code) wrote the code. Each game proves something different:
+
+| Game | What it shows |
+|---|---|
+| **Honk Express** | 3D with no libraries and no image, model or sound files in the game, flown by tilting the phone |
+| **Honk River** | A level built from federal survey data, running at today's real river flow |
+| **Honk Pong** | Two players on one phone, or a computer opponent that misjudges more as the goose speeds up |
+
 The games are a joke. The engineering isn't: live government data that fails gracefully, a river built from survey data, infrastructure as code, and deployments with no stored credentials.
+
+## How it was prompted
+
+[`prompts/`](prompts/) has the real prompts for each game, what came out wrong, and who decided what:
+
+- [Honk Express](prompts/snowline.md): a few short prompts, turned into a spec by Claude and built in four phases
+- [Honk River](prompts/honk-river.md): one long sentence and two additions
+- [Honk Pong](prompts/honk-pong.md): one sentence
+
+## The project
 
 | At a glance | |
 |---|---|
@@ -22,9 +40,10 @@ The games are a joke. The engineering isn't: live government data that fails gra
 | **Size** | Honk River is about 25 KB compressed, including 18 miles of river |
 | **Hosting** | Private S3 bucket behind CloudFront, defined in CloudFormation |
 | **Delivery** | Push to `main`, live in about a minute, no AWS keys stored in GitHub |
+| **Monthly cost** | About $0.05: the AWS forecast for December 2026, for the whole account and not just this site |
 | **Live data** | U.S. Geological Survey river gauges |
 
-**Contents:** [Architecture](#architecture) · [Deployment](#from-a-push-to-a-live-page) · [Live data](#live-data-that-is-allowed-to-fail) · [The river](#turning-a-real-river-into-a-level) · [Snowline](#snowline-3d-with-no-libraries) · [Decisions](#decisions-and-trade-offs) · [Security](#security) · [Runbook](#runbook) · [Development](#development)
+**Contents:** [How it was prompted](#how-it-was-prompted) · [Architecture](#architecture) · [Deployment](#from-a-push-to-a-live-page) · [Live data](#live-data-that-is-allowed-to-fail) · [The river](#turning-a-real-river-into-a-level) · [Honk Express](#honk-express-3d-with-no-libraries) · [Decisions](#decisions-and-trade-offs) · [Security](#security) · [Runbook](#runbook) · [Development](#development)
 
 ## Architecture
 
@@ -137,9 +156,9 @@ flowchart LR
 
 The tricky part is that a real river wanders in every direction, while the game always scrolls up. The script averages the heading over a long stretch to find the general direction, then subtracts it. What's left is the wiggle you steer through. The water drops about 21 feet along the way, and the bank heights on screen are real.
 
-## Snowline: 3D with no libraries
+## Honk Express: 3D with no libraries
 
-Snowline is a third-person WebGL 2 game about 100 KB in size. It has no libraries, no build step and no image, model or sound files: every mesh is built in code, the camouflage, red stars and tail number are drawn in the shader, and every sound is synthesized.
+Honk Express is a third-person WebGL 2 game about 100 KB in size. It has no libraries, no build step and no image, model or sound files: every mesh is built in code, the camouflage, red stars and tail number are drawn in the shader, and every sound is synthesized.
 
 - **Tilt to fly.** The phone's gravity direction is turned into screen-relative roll and pitch, so any grip and either landscape side work, and the 0.5 s after Start sets the neutral position. iOS asks for motion permission inside the Start tap. A drag stick and the keyboard are the fallbacks.
 - **One world function.** The land, railway, road, tunnels and trees all come from a seeded height function `ground(x, z)`, so the mesh and the collisions always agree. Terrain is built in 64 m chunks a few per frame, into one pooled buffer drawn in a single call.
@@ -185,7 +204,7 @@ Snowline is a third-person WebGL 2 game about 100 KB in size. It has no librarie
 ```bash
 python -m http.server 8000 -d site   # play locally at http://localhost:8000
 python scripts/check.py              # the same check the pipeline runs
-node --test tests/snowline.test.js   # Snowline's tests, also run by the pipeline
+node --test tests/snowline.test.js   # Honk Express's tests, also run by the pipeline
 python tools/build_river.py          # only to change the river route
 ```
 
@@ -194,11 +213,12 @@ site/                 exactly what gets published
 ├── index.html        the arcade front page
 ├── honk-river/       kayak or canoe down the St. Marys and Maumee
 ├── honk-pong/        one or two players
-├── snowline/         WebGL 2 flight game: core.js (testable maths), models.js, game.js
+├── snowline/         Honk Express, under its working title: core.js (testable maths), models.js, game.js
 └── shared/           birds, boats, sounds, joystick, river gauge and layout
 infra/template.yaml   S3, CloudFront and the deploy role
 scripts/check.py      link checker
-tests/                Node tests for Snowline's maths
+prompts/              how each game was prompted
+tests/                Node tests for Honk Express's maths
 tools/build_river.py  river data builder
 ```
 
@@ -220,7 +240,7 @@ tools/build_river.py  river data builder
 - `misjudge()` and `brain()` set how good the Goosefather is.
 - With two players, each finger controls the paddle on its own half of the screen.
 
-**Snowline**
+**Honk Express**
 - `/snowline/?debug=1` shows tilt readings, frame rate and the triangle count, and opens every level. Add `&level=4` to pick one (7 is Endless).
 - `SNOWLINE` in the console exposes the running game.
 
