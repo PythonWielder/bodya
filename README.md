@@ -2,7 +2,7 @@
 
 # 🪿 bodya.com
 
-**Four small browser games that show what you can build by prompting an AI agent, and host for almost nothing.**
+**Three small browser games that show what you can build by prompting an AI agent, and host for almost nothing.**
 
 [![Check and deploy](https://github.com/PythonWielder/bodya/actions/workflows/deploy.yml/badge.svg)](https://github.com/PythonWielder/bodya/actions/workflows/deploy.yml)
 
@@ -21,7 +21,6 @@ This project shows how far a person with an idea, an AI agent and a few cloud ba
 | **Honk Express** | 3D with no libraries and no image, model or sound files in the game, flown by tilting the phone |
 | **Honk River** | A level built from federal survey data, running at today's real river flow |
 | **Honk Pong** | Two players on one phone, or a computer opponent that misjudges more as the goose speeds up |
-| **Christmas Puzzle** | A 3×3 sliding puzzle with an AI-made holiday picture, where every mix can be solved |
 
 The games are a joke. The engineering isn't: live government data that fails gracefully, a river built from survey data, infrastructure as code, and deployments with no stored credentials.
 
@@ -202,7 +201,6 @@ python tools/build_river.py          # only to change the river route
 ```text
 site/                 exactly what gets published
 ├── index.html        the arcade front page
-├── xmas-puzzle/      Christmas sliding puzzle
 ├── honk-river/       kayak or canoe down the St. Marys and Maumee
 ├── honk-pong/        one or two players
 ├── snowline/         Honk Express, under its working title: core.js (testable maths), models.js, game.js
