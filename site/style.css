@@ -8,7 +8,7 @@ h1 { margin: 0; }
 h1 svg { display: block; width: min(100%, 560px); height: auto; overflow: visible; }
 .lead { font-size: 20px; line-height: 1.4; margin: 24px 0 40px; }
 h1 { font-size: 40px; line-height: 1.1; text-wrap: balance; }
-.games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; list-style: none; margin: 0; padding: 0; }
+.games { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; list-style: none; margin: 0; padding: 0; }
 .game { position: relative; display: flex; flex-direction: column; color: #fff; background: var(--ink); border-radius: 10px 10px 4px 4px; padding: 12px; }
 .cover { position: relative; }
 #reading { position: absolute; left: 6px; top: 6px; padding: 5px 8px; border-radius: 4px; background: var(--ink); font-size: 13px; line-height: 1.35; white-space: pre; }

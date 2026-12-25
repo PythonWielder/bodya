@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ho Ho Honk – bodya.com</title>
+<meta name="description" content="A little Christmas sliding puzzle: eight tiles, one gap and a goose in a Santa hat.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="bodya.com">
+<meta property="og:title" content="Ho Ho Honk">
+<meta property="og:description" content="A little Christmas sliding puzzle: eight tiles, one gap and a goose in a Santa hat.">
+<meta property="og:url" content="https://www.bodya.com/ho-ho-honk/">
+<meta property="og:image" content="https://www.bodya.com/ho-ho-honk/cover.png">
+<meta property="og:image:width" content="720">
+<meta property="og:image:height" content="600">
+<meta property="og:image:alt" content="A Christmas picture cut into sliding tiles, with a goose in a Santa hat">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#123d2b">
+<link rel="icon" href="/favicon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<header>
+  <a href="/">&larr; Arcade</a>
+  <button id="mute" type="button">Sound on</button>
+</header>
+<main>
+  <h1>Ho Ho Honk</h1>
+  <p id="say" role="status">Mix up the picture, then slide it back together.</p>
+  <div class="frame"><div id="board" role="group" aria-label="Sliding puzzle, three by three"></div></div>
+  <p class="score"><span>Moves <b id="moves">0</b></span><span>Best <b id="best">–</b></span></p>
+  <button id="mix" type="button">Mix it up</button>
+  <label><input id="nums" type="checkbox" checked> Show numbers</label>
+  <p class="keys">Tap a tile next to the gap. On a keyboard, use the arrow keys.</p>
+</main>
+<script src="game.js"></script>
+</body>
+</html>
