@@ -2,7 +2,7 @@
 {
 const $ = id => document.getElementById(id), board = $('board'), LAST = 8, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
-let at = [0, 1, 2, 3, 4, 5, 6, 7, 8], moves = 0, playing = false, best = +store('bodya.hohohonk.best') || 0;   // at[place] = tile; tile 8 is the gap
+let at = [0, 1, 2, 3, 4, 5, 6, 7, 8], moves = 0, playing = false, best = +store('bodya.xmas.best') || 0;   // at[place] = tile; tile 8 is the gap
 
 /* ---------- sound ---------- */
 let ac, muted = store('bodya.muted') === '1';
@@ -56,7 +56,7 @@ function slide(p) {
 }
 function win() {
   const record = !best || moves < best; playing = false;
-  if (record) { best = moves; store('bodya.hohohonk.best', best); }
+  if (record) { best = moves; store('bodya.xmas.best', best); }
   $('say').textContent = `Merry Christmas! Done in ${moves} moves${record ? ', your best yet.' : '.'}`; $('mix').textContent = 'Play again'; jingle(); flurry = 260;
 }
 const wake = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {} };
@@ -66,8 +66,8 @@ addEventListener('keydown', e => {                                       // the 
   const g = at.indexOf(LAST), from = { ArrowUp: g + 3, ArrowDown: g - 3, ArrowLeft: g + 1, ArrowRight: g - 1 }[e.key];
   if (from === undefined || !playing || e.altKey || e.ctrlKey || e.metaKey) return; e.preventDefault(); slide(from);
 });
-$('nums').checked = store('bodya.hohohonk.plain') !== '1';
-const numbers = () => { board.classList.toggle('plain', !$('nums').checked); store('bodya.hohohonk.plain', $('nums').checked ? '0' : '1'); };
+$('nums').checked = store('bodya.xmas.plain') !== '1';
+const numbers = () => { board.classList.toggle('plain', !$('nums').checked); store('bodya.xmas.plain', $('nums').checked ? '0' : '1'); };
 $('nums').onchange = numbers; numbers(); show();
 
 /* ---------- snow ---------- */
@@ -87,5 +87,5 @@ function draw(now) {
   if (!still) requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
-window.HOHOHONK = { get at() { return at; }, start, slide };
+window.XMAS = { get at() { return at; }, start, slide };
 }
